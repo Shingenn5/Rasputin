@@ -1,3 +1,4 @@
+import { ModelLoadingStatus } from "./ModelLoadingStatus.jsx";
 import { InstalledModelInspector } from "./InstalledModelInspector.jsx";
 import { LocalModelSources } from "./LocalModelSources.jsx";
 import { ModelDownloadFolder } from "./ModelDownloadFolder.jsx";
@@ -768,6 +769,7 @@ export function ModelsView({
       {/* ── Content ── */}
       <div className={`${desktopOnly ? "models-page-content" : "w2-main-grid"} models-v3-content`}>
         <div className="w2-column">
+          <ModelLoadingStatus models={models} />
           {modelsWorkspaceOpen && ["library", "installed"].includes(activeTab) && <ModelDownloadFolder />}
 
           {/* ═══ LIBRARY TAB ═══ */}
@@ -1437,7 +1439,7 @@ export function ModelsView({
         onLoad={async (model, profile) => {
           const result = await runModelAction?.("start", model.key, { profile });
           setUiState({ status: "success", message: result?.status === "starting"
-            ? "Loading in the background. Check System status for progress."
+            ? "Loading model. Status is shown above and beside System status."
             : "Model loaded with the selected llama.cpp profile." });
         }}
       />

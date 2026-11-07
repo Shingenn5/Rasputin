@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Cpu, Gauge, Layers, MemoryStick, SlidersHorizontal } from "lucide-react";
 import { api } from "../../api/client.js";
+import { LoadPresetField } from "./LoadPresetField.jsx";
 import { Modal } from "../../components/Modal.jsx";
 import { displayModelName } from "../../lib/display.js";
 import { firstLoadCanResolvePlacement } from "./modelEcosystem.js";
@@ -216,21 +217,16 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
             <option value="cpu_only">System RAM / CPU only</option>
           </Select>
         </Field>
-        <Field label="GPU offload layers" hint="Auto uses the largest fitting GPU first">
-          <input className="w2-input" value={profile.gpuLayers} onChange={set("gpuLayers")} inputMode="numeric" />
-        </Field>
-        <Field label="CPU thread pool" hint="Leave blank to let llama.cpp choose">
-          <input className="w2-input" type="number" min="1" value={profile.threads} onChange={set("threads")} placeholder="Auto" />
-        </Field>
-        <Field label="Evaluation batch size" hint="Prompt-processing batch">
-          <input className="w2-input" type="number" min="1" value={profile.batchSize} onChange={set("batchSize")} />
-        </Field>
-        <Field label="Physical batch size" hint="Micro-batch used by the runtime">
-          <input className="w2-input" type="number" min="1" value={profile.ubatchSize} onChange={set("ubatchSize")} />
-        </Field>
-        <Field label="Concurrent predictions" hint="Parallel llama.cpp slots">
-          <input className="w2-input" type="number" min="1" value={profile.parallelSlots} onChange={set("parallelSlots")} />
-        </Field>
+        <LoadPresetField label="GPU offload layers" hint="Auto uses the largest fitting GPU first" value={profile.gpuLayers} onChange={set("gpuLayers")}
+          presets={[["auto", "Auto"], [0, "CPU only"], [16, "16"], [32, "32"], [64, "64"]]} min={0} />
+        <LoadPresetField label="CPU thread pool" hint="Auto lets llama.cpp choose" value={profile.threads} onChange={set("threads")}
+          presets={[["", "Auto"], [4, "4"], [8, "8"], [16, "16"]]} numeric min={1} />
+        <LoadPresetField label="Evaluation batch size" hint="Prompt-processing batch" value={profile.batchSize} onChange={set("batchSize")}
+          presets={[[128, "128"], [256, "256"], [512, "512"], [1024, "1024"]]} numeric min={1} />
+        <LoadPresetField label="Physical batch size" hint="Micro-batch used by the runtime" value={profile.ubatchSize} onChange={set("ubatchSize")}
+          presets={[[64, "64"], [128, "128"], [256, "256"], [512, "512"]]} numeric min={1} />
+        <LoadPresetField label="Concurrent predictions" hint="Parallel llama.cpp slots" value={profile.parallelSlots} onChange={set("parallelSlots")}
+          presets={[[1, "1"], [2, "2"], [4, "4"]]} numeric min={1} />
         <Field label="KV cache offload" hint="Move the conversation cache to GPU memory">
           <Select value={profile.kvOffload} onChange={set("kvOffload")} label="KV cache offload">
             <option value="auto">Automatic</option>
@@ -238,6 +234,10 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
             <option value="off">Off</option>
           </Select>
         </Field>
+        <LoadPresetField label="K cache quantization" hint="Cache precision: 16-bit, 8-bit or 4-bit. Custom accepts f16, q8_0 or q4_0." value={profile.cacheTypeK} onChange={set("cacheTypeK")}
+          presets={[["", "Auto"], ["f16", "16-bit"], ["q8_0", "8-bit"], ["q4_0", "4-bit"]]} min={1} />
+        <LoadPresetField label="V cache quantization" hint="Lower precision reduces cache memory. Custom accepts f16, q8_0 or q4_0." value={profile.cacheTypeV} onChange={set("cacheTypeV")}
+          presets={[["", "Auto"], ["f16", "16-bit"], ["q8_0", "8-bit"], ["q4_0", "4-bit"]]} min={1} />
       </div>
 
       <button type="button" className="studio-load-advanced-toggle" aria-expanded={advanced} onClick={() => setAdvanced((value) => !value)}>
@@ -254,30 +254,17 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
               <option value="row">Row split (experimental)</option>
             </Select>
           </Field>
-          <Field label="Tensor split" hint="Comma-separated weights, for example 1,1">
-            <input className="w2-input" value={profile.tensorSplit} onChange={set("tensorSplit")} placeholder="Automatic" />
-          </Field>
-          <Field label="Main GPU" hint="Device index used for single-GPU placement">
-            <input className="w2-input" value={profile.mainGpu} onChange={set("mainGpu")} placeholder="Automatic" />
-          </Field>
+          <LoadPresetField label="Tensor split" hint="Relative GPU weights; custom uses comma-separated values" value={profile.tensorSplit} onChange={set("tensorSplit")}
+          presets={[["", "Auto"], ["1,1", "Equal: 2 GPUs"], ["1,1,1", "Equal: 3 GPUs"]]} min={1} />
+          <LoadPresetField label="Main GPU" hint="Device index used for single-GPU placement" value={profile.mainGpu} onChange={set("mainGpu")}
+          presets={[["", "Auto"], ["0", "GPU 0"], ["1", "GPU 1"]]} numeric min={0} />
           <Field label="Flash attention" hint="Use supported optimized attention kernels">
             <Select value={profile.flashAttention} onChange={set("flashAttention")} label="Flash attention">
               <option value="auto">Automatic</option><option value="on">On</option><option value="off">Off</option>
             </Select>
           </Field>
-          <Field label="K cache quantization" hint="Lower precision reduces KV memory">
-            <Select value={profile.cacheTypeK} onChange={set("cacheTypeK")} label="K cache quantization">
-              <option value="">Default</option><option value="f16">F16</option><option value="q8_0">Q8_0</option><option value="q4_0">Q4_0</option>
-            </Select>
-          </Field>
-          <Field label="V cache quantization" hint="Lower precision reduces KV memory">
-            <Select value={profile.cacheTypeV} onChange={set("cacheTypeV")} label="V cache quantization">
-              <option value="">Default</option><option value="f16">F16</option><option value="q8_0">Q8_0</option><option value="q4_0">Q4_0</option>
-            </Select>
-          </Field>
-          <Field label="Batch threads" hint="Threads used for prompt processing">
-            <input className="w2-input" type="number" min="1" value={profile.threadsBatch} onChange={set("threadsBatch")} placeholder="Auto" />
-          </Field>
+          <LoadPresetField label="Batch threads" hint="Threads used for prompt processing" value={profile.threadsBatch} onChange={set("threadsBatch")}
+          presets={[["", "Auto"], [4, "4"], [8, "8"], [16, "16"]]} numeric min={1} />
           <Field label="CPU MoE" hint="Offload mixture-of-experts tensors when supported">
             <Select value={profile.cpuMoe} onChange={set("cpuMoe")} label="CPU MoE">
               <option value="auto">Automatic</option><option value="on">On</option><option value="off">Off</option>
@@ -310,7 +297,7 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
       {runtimeStatus?.state === "install_required" && !loading && (
         <p role="status">First load will detect your NVIDIA driver, download and verify one compatible llama.cpp runtime, then reuse it for later loads.</p>
       )}
-      <p role="status" data-testid="model-warmup-status">{loading ? "Starting background load…" : "Loading continues in the background after this dialog closes. Check System status for progress, or cancel in My Models. Large models may take several minutes."}</p>
+      <p role="status" data-testid="model-warmup-status">{loading ? "Starting background load…" : "Loading continues in the background after this dialog closes. Loading status stays visible in Models and beside System status; cancel in My Models. Large models may take several minutes."}</p>
       <footer className="studio-load-footer">
         <label><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Remember settings for this model</label>
         <span />

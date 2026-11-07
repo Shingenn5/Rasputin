@@ -1,3 +1,4 @@
+import { loadingModels } from "../../features/models/ModelLoadingStatus.jsx";
 import React from "react";
 import { Cpu, Gauge, MemoryStick, X, Move, Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import { api } from "../../api/client.js";
@@ -121,6 +122,7 @@ export function HardwareMonitor({ enabled = false, refreshIntervalMs = 2000, mod
     && !["mock", "hash-vector"].includes(model.provider)
     && (isManagedModelRunning(model) || ["reachable", "starting"].includes(runtimeStatus(model)) || model.lastLoadFailure || model.last_load_failure));
 
+  const pendingModels = loadingModels(models);
   const ram = telemetry?.ram || {};
   const gpus = Array.isArray(telemetry?.gpus) ? telemetry.gpus : [];
   const ramUsed = numberOrNull(ram.usedGb ?? ram.used_gb);
@@ -128,9 +130,10 @@ export function HardwareMonitor({ enabled = false, refreshIntervalMs = 2000, mod
 
   return (
     <>
-      <button type="button" className="system-status-trigger" popovertarget={popupId}
-        aria-label="System status" aria-expanded={open} aria-controls={popupId} title="Hardware usage and loaded models" data-testid="system-status-trigger">
+      <button type="button" className="system-status-trigger" data-loading={pendingModels.length > 0} popovertarget={popupId}
+        aria-label={pendingModels.length ? `System status: ${pendingModels.length} model(s) loading or stopping` : "System status"} aria-expanded={open} aria-controls={popupId} title="Hardware usage and loaded models" data-testid="system-status-trigger">
         <Gauge size={19} aria-hidden="true" />
+        {pendingModels.length > 0 && <span role="status" className="text-xs">{pendingModels.every((model) => (model.loadStatus || model.load_status)?.status === "stopping" || runtimeStatus(model) === "stopping") ? "Stopping" : "Loading"} {pendingModels.length}</span>}
       </button>
       <div ref={popupRef} id={popupId} popover="auto"
         className={`system-status-popup${expanded ? " is-expanded" : ""}`}

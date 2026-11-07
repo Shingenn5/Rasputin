@@ -16,6 +16,14 @@
   cursor: pointer;
 }
 
+.system-status-trigger[data-loading="true"] {
+  display: flex;
+  gap: 8px;
+  width: auto;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
 .system-status-trigger:hover,
 .system-status-heading button:hover {
   background: var(--accent);
