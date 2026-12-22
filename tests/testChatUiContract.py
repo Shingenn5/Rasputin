@@ -42,7 +42,9 @@ class ChatUiContractTests(unittest.TestCase):
         self.assertIn(".composer-chip > select option", styles)
 
     def test_message_details_show_estimated_output_tps_without_phase_percent(self):
-        source = (ROOT / "frontend-src" / "src" / "features" / "chat" / "HomeView.jsx").read_text(encoding="utf-8")
+        chat = ROOT / "frontend-src" / "src" / "features" / "chat"
+        self.assertIn("<TaskThread", (chat / "HomeView.jsx").read_text(encoding="utf-8"))
+        source = (chat / "TaskThread.jsx").read_text(encoding="utf-8")
         self.assertIn('data-testid="message-generation-tps"', source)
         self.assertIn("Generation speed (last call)", source)
         self.assertIn("generationMetrics", source)
@@ -54,7 +56,10 @@ class ChatUiContractTests(unittest.TestCase):
         self.assertNotIn('`${Number(task.progress || 0)}%`', source)
 
     def test_model_download_percent_is_rendered_only_when_trusted(self):
-        source = (ROOT / "frontend-src" / "src" / "features" / "models" / "ModelsView.jsx").read_text(encoding="utf-8")
+        models = ROOT / "frontend-src" / "src" / "features" / "models"
+        self.assertIn("<ModelDownloadProgress", (models / "ModelsView.jsx").read_text(encoding="utf-8"))
+        source = (models / "downloadState.js").read_text(encoding="utf-8")
+        source += (models / "ModelDownloadProgress.jsx").read_text(encoding="utf-8")
         self.assertIn("function trustedDownloadProgress", source)
         self.assertIn('download?.progressTrusted === true', source)
         self.assertIn("percentage unavailable", source)

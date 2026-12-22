@@ -48,6 +48,8 @@ const modelsTabs = [
 
 export function ModelsView({
   view,
+  connectOnArrival,
+  onConnectionShown,
   models,
   selectedModelObject,
   selectedModel,
@@ -76,6 +78,12 @@ export function ModelsView({
   const [activeTab, setActiveTab] = useState(() => view === "discover" ? "library" : "installed");
   const [libraryStatus, setLibraryStatus] = useState("all");
   const [showModelSources, setShowModelSources] = useState(false);
+  useEffect(() => {
+    if (connectOnArrival) {
+      setActiveTab("installed");
+      setShowModelSources(true);
+    }
+  }, [connectOnArrival]);
   const [uiState, setUiState] = useState({ status: "idle", message: "" });
   const [modelsRailCollapsed, setModelsRailCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -735,7 +743,8 @@ export function ModelsView({
             >
               <span className="models-v3-tab-icon"><Icon size={15} /></span>
               <span>
-                <strong>{desktopItem.label}</strong>
+                <strong className="model-tab-label">{desktopItem.label}</strong>
+                {t.id === "installed" && <strong className="model-tab-short">My Models</strong>}
                 {desktopOnly && <small>{desktopItem.hint}</small>}
               </span>
             </UIButton>
@@ -1151,10 +1160,14 @@ export function ModelsView({
               <div className="models-inventory-workbench" style={{ "--models-inspector-width": `${inspectorWidth}px` }}>
                 <section className="models-inventory-main" aria-labelledby="models-inventory-title">
                   <header className="model-library-welcome">
-                    <div><span className="model-library-eyebrow">Your library</span><h2>Choose a model. Start a conversation.</h2><p>See what's ready, load a saved model, or fix a connection here.</p></div>
+                    <div><h2>Local models and connections</h2></div>
                     <div className="model-library-add-actions"><UIButton type="button" onClick={() => setActiveTab("library")}><Search size={15} /> Find a model</UIButton><UIButton type="button" variant="outline" onClick={() => setShowModelSources((value) => !value)} aria-expanded={showModelSources} aria-controls="model-library-sources">Add existing model</UIButton></div>
                   </header>
-                  {showModelSources && <div id="model-library-sources"><LocalModelSources onImported={loadModels} /></div>}
+                  {showModelSources && (
+                    <div id="model-library-sources">
+                      <LocalModelSources initiallyOpen onImported={loadModels} focusEndpoint={connectOnArrival} onConnectionShown={onConnectionShown} />
+                    </div>
+                  )}
                   <div className="model-library-filters" role="group" aria-label="Filter models by availability">
                     {[
                       ["all", "All models", installedModels.length],

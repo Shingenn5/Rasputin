@@ -16,6 +16,7 @@ export function CommandPalette({ commands = [], onOpenTask, onOpenSession }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef(null);
   const listId = useId();
@@ -57,19 +58,20 @@ export function CommandPalette({ commands = [], onOpenTask, onOpenSession }) {
 
   useEffect(() => {
     const trimmed = query.trim();
+    setSearchFailed(false);
+    setResults([]);
     if (!open || trimmed.length < 2) {
-      setResults([]);
       setLoading(false);
       return undefined;
     }
     let active = true;
+    setLoading(true);
     const timer = window.setTimeout(async () => {
-      setLoading(true);
       try {
         const payload = await api(`/api/search?q=${encodeURIComponent(trimmed)}&limit=20`);
         if (active) setResults(payload.results || []);
       } catch {
-        if (active) setResults([]);
+        if (active) setSearchFailed(true);
       } finally {
         if (active) setLoading(false);
       }
@@ -83,7 +85,8 @@ export function CommandPalette({ commands = [], onOpenTask, onOpenSession }) {
   const filteredCommands = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return commands;
-    return commands.filter((item) => `${item.label} ${item.hint || ""} ${item.keywords || ""}`.toLowerCase().includes(needle));
+    const matches = commands.filter((item) => `${item.label} ${item.hint || ""} ${item.keywords || ""}`.toLowerCase().includes(needle));
+    return matches.sort((a, b) => Number(b.label.toLowerCase().includes(needle)) - Number(a.label.toLowerCase().includes(needle)));
   }, [commands, query]);
   const items = [...filteredCommands.map((command) => ({ kind: "command", command })), ...results.map((result) => ({ kind: "result", result }))];
 
@@ -115,7 +118,7 @@ export function CommandPalette({ commands = [], onOpenTask, onOpenSession }) {
               if (event.key === "Enter") { event.preventDefault(); activate(items[activeIndex]); }
             }}
             className="h-14 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            placeholder="Search chats and artifacts, or run a command..."
+            placeholder="Search commands and history"
             aria-label="Search commands and Rasputin history"
             role="combobox"
             aria-autocomplete="list"
@@ -147,7 +150,10 @@ export function CommandPalette({ commands = [], onOpenTask, onOpenSession }) {
               </button>
             );
           })}
-          {!items.length && <div className="p-8 text-center text-sm text-muted-foreground">{loading ? "Searching Rasputin..." : query.length < 2 ? "Type to search your chats, tasks, and artifacts." : "No matching commands or history."}</div>}
+        </div>
+        <div role="status" className="ras-search-status">
+          {loading ? "Searching history…" : searchFailed ? "History search failed. Try again or use a command."
+            : !items.length && (query.trim().length < 2 ? "Type at least two characters to search history." : "No matches. Try a different word.")}
         </div>
         <footer className="flex items-center justify-between border-t border-border px-4 py-2 text-[0.7rem] text-muted-foreground"><span>↑↓ navigate · Enter open · Esc close</span><span>Private to this account</span></footer>
       </section>

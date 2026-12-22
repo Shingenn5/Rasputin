@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, Form, Row, Col, Badge, Spinner, Button } from "react-bootstrap";
 import { Monitor, ShieldAlert, BookOpen, Settings2, Save } from "lucide-react";
 import { useSettingsStore } from "./settingsStore.js";
@@ -10,42 +10,34 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
   const loading = useSettingsStore(state => state.loading);
   const error = useSettingsStore(state => state.errors?.general);
 
-  // Local state for form
-  const [formData, setFormData] = useState({});
-  const [isDirty, setIsDirty] = useState(false);
+  // Theme, motion and testing mode are immediate preferences. Only keep
+  // explicit edits to the remaining fields in the save queue.
+  const [draft, setDraft] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const formData = { ...general, ...draft, theme: theme || general?.theme };
+  const pending = saving || !Object.keys(general || {}).length;
+  const changes = Object.entries(draft).filter(([key, value]) => general?.[key] !== value);
+  const isDirty = changes.length > 0;
 
-  useEffect(() => {
-    if (general) {
-      const next = { ...general, theme: theme || general.theme || "rasputin-dark" };
-      setFormData(next);
-      setIsDirty(next.theme !== general.theme);
-    }
-    // Rehydrate only when the persisted settings snapshot changes. Theme
-    // changes already flow through handleChange; replaying this effect for
-    // each selection would overwrite other unsaved fields.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [general]);
-
-  const handleChange = (key, val) => {
-    setFormData(prev => ({ ...prev, [key]: val }));
-    setIsDirty(true);
-    if (key === "theme" && setTheme) {
-      setTheme(val);
-    }
-  };
-
-  const handleToggle = (key) => {
-    setFormData(prev => ({ ...prev, [key]: !prev[key] }));
-    setIsDirty(true);
+  const handleChange = (key, value) => {
+    setSaved(false);
+    setDraft(current => ({ ...current, [key]: value }));
   };
 
   const handleSave = async () => {
-    for (const [key, val] of Object.entries(formData)) {
-      if (general?.[key] !== val) {
-        await updateSetting("general", key, val);
+    if (saving || !isDirty) return;
+    setSaving(true);
+    try {
+      for (const [key, value] of changes) {
+        const updated = await updateSetting("general", key, value);
+        if (!updated) return;
       }
+      setDraft({});
+      setSaved(true);
+    } finally {
+      setSaving(false);
     }
-    setIsDirty(false);
   };
 
   return (
@@ -57,8 +49,9 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
         </div>
         <div className="d-flex align-items-center gap-3">
           {loading && <Spinner animation="border" size="sm" variant="secondary" />}
-          <Button variant="primary" disabled={!isDirty || loading} onClick={handleSave} className="d-flex align-items-center">
-            <Save size={16} className="me-2" /> Save Changes
+          <span role="status" className="text-sm">{saved && !isDirty ? "Changes saved" : ""}</span>
+          <Button variant="primary" disabled={!isDirty || saving || loading} onClick={handleSave} className="d-flex align-items-center">
+            <Save size={16} className="me-2" /> {saving ? "Saving…" : "Save Changes"}
           </Button>
         </div>
       </div>
@@ -88,7 +81,7 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                   size="lg"
                   className="fs-6"
                   value={formData?.theme || theme || "rasputin-dark"}
-                  onChange={(e) => handleChange("theme", e.target.value)}
+                  onChange={(e) => setTheme?.(e.target.value)}
                 >
                   {themeOptions.map(([val, label, desc]) => (
                     <option key={val} value={val}>{label} - {desc}</option>
@@ -102,6 +95,7 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                   size="lg"
                   className="fs-6"
                   value={formData?.language || "en"}
+                  disabled={pending}
                   onChange={(e) => handleChange("language", e.target.value)}
                 >
                   <option value="en">English (US)</option>
@@ -147,6 +141,7 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                   size="lg"
                   className="fs-6 font-monospace"
                   value={formData?.workspacePath || ""}
+                  disabled={pending}
                   onChange={(e) => handleChange("workspacePath", e.target.value)}
                   placeholder="/var/rasputin/workspace"
                 />
@@ -160,7 +155,8 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                     type="switch" 
                     id="markdown-switch"
                     checked={formData?.markdownOutput !== false}
-                    onChange={() => handleToggle("markdownOutput")}
+                    disabled={pending}
+                    onChange={(event) => handleChange("markdownOutput", event.target.checked)}
                   />
                 </div>
                 <div className="d-flex justify-content-between align-items-center">

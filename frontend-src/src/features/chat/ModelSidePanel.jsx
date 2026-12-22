@@ -31,7 +31,9 @@ export function ModelSidePanel({ panelRef, models, visibleModels, selectedModel,
         <div className="studio-model-picker-list">
           {!items.length && (
             <p className="model-panel-empty" role="status">
-              No ready or downloaded chat model matches this filter.
+              {choices.length
+                ? "No available chat model matches this search. Try another name or clear the filter."
+                : "No chat models are ready or downloaded yet."}
             </p>
           )}
           {items.map((model) => {
@@ -62,8 +64,9 @@ export function ModelSidePanel({ panelRef, models, visibleModels, selectedModel,
           })}
         </div>
         <footer className="studio-model-picker-footer">
-          <span>Choose a ready model, or load a downloaded model for Chat.</span>
-          <button type="button" className="w2-button" onClick={() => { close(); onOpenModels?.(); }}>Manage models</button>
+          <span>{choices.length ? "Choose a ready model or load a downloaded one."
+            : onOpenModels ? "Open your models to download one or connect a server." : "Ask an administrator to load a model."}</span>
+          {onOpenModels && <button type="button" className="w2-button" onClick={() => { close(); onOpenModels(); }}>Manage models</button>}
         </footer>
       </div>
     </Modal>

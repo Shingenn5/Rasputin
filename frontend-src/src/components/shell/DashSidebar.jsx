@@ -218,10 +218,11 @@ export function DashSidebar({
             <PanelLeft size={11} className="ras-brand-toggle-icon" aria-hidden="true" />
           </button>
           {expanded && (
-            <div className="flex flex-col leading-tight">
+            <button type="button" className="ras-dashboard-link flex flex-col leading-tight" aria-label="Dashboard"
+              title="Open dashboard" onClick={() => go("home")} aria-current={view === "home" ? "page" : undefined}>
               <span className="ras-sidebar-wordmark text-[1rem] font-bold tracking-tight">Rasputin</span>
               <span className="text-[0.63rem] uppercase tracking-[0.12em] text-sidebar-foreground/45">Local AI</span>
-            </div>
+            </button>
           )}
         </div>
 
@@ -262,6 +263,7 @@ export function DashSidebar({
         <button
           type="button"
           data-testid="open-project"
+          aria-current={view === "workspaces" ? "page" : undefined}
           onClick={() => go("workspaces")}
           title={!expanded ? "Open Project" : undefined}
           aria-label="Open Project"
@@ -274,7 +276,7 @@ export function DashSidebar({
           {expanded && <span>Open Project</span>}
         </button>
 
-        {/* Navigation participates in the sidebar's single unified scroll surface. */}
+        <div className="ras-navigation-scroll">
         <nav className="ras-workstation-nav flex shrink-0 flex-col" aria-label="Workstation and assistant navigation">
           {visibleNavGroups.map((group) => (
             <div key={group.label} className="mt-1" role="group" aria-labelledby={`nav-group-${group.label.toLowerCase()}`}>
@@ -382,23 +384,6 @@ export function DashSidebar({
           </section>
         )}
 
-        <div className="min-h-0 flex-1" aria-hidden="true" />
-
-        <div className="ras-sidebar-settings">
-          <button
-            type="button"
-            data-testid="nav-settings"
-            aria-label="Settings"
-            aria-current={view === "settings" ? "page" : undefined}
-            onClick={() => go("settings", "general")}
-            title={!expanded ? "Settings" : undefined}
-            className={cn("ras-nav-item", view === "settings" && "is-active", !expanded && "is-collapsed")}
-          >
-            <Settings size={18} aria-hidden="true" />
-            {expanded && <span>Settings</span>}
-          </button>
-        </div>
-
         {/* Runtime identity + privacy state — launch-time facts, never browser toggles. */}
         <div className={cn("ras-sidebar-footer mt-2 flex shrink-0 flex-col gap-1", !expanded && "is-collapsed", desktopOnly && "hidden")}>
           <div className="ras-runtime-row" title={nativeRuntime ? "Native workstation runtime" : "Docker server runtime"}>
@@ -425,6 +410,22 @@ export function DashSidebar({
             <LogOut size={15} aria-hidden="true" />
             {expanded && <span>Log out{session?.username ? ` · ${session.username}` : ""}</span>}
           </button>}
+        </div>
+        </div>
+
+        <div className="ras-sidebar-settings">
+          <button
+            type="button"
+            data-testid="nav-settings"
+            aria-label="Settings"
+            aria-current={view === "settings" ? "page" : undefined}
+            onClick={() => go("settings", role === "admin" ? "general" : "about")}
+            title={!expanded ? "Settings" : undefined}
+            className={cn("ras-nav-item", view === "settings" && "is-active", !expanded && "is-collapsed")}
+          >
+            <Settings size={18} aria-hidden="true" />
+            {expanded && <span>Settings</span>}
+          </button>
         </div>
       </aside>
       {!collapsed && <div

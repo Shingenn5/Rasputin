@@ -1,11 +1,9 @@
 import { useMemo } from "react";
 import {
   Activity,
-  ArrowUpRight,
   Boxes,
   Bell,
   CheckCircle2,
-  ChevronUp,
   Cpu,
   GitBranch,
   Layers,
@@ -28,11 +26,9 @@ import {
   XAxis,
 } from "recharts";
 import { motion } from "framer-motion";
-import { displayModelName } from "../../lib/display.js";
+import { displayModelName, isModelHealthy, isUserFacingModel } from "../../lib/display.js";
 import { Card } from "@/components/ui/card.jsx";
 import { Button } from "@/components/ui/button.jsx";
-import { Badge } from "@/components/ui/badge.jsx";
-import { CountUp } from "@/components/fx/CountUp.jsx";
 import { cn } from "@/lib/utils.js";
 
 const fadeUp = {
@@ -53,28 +49,11 @@ const ACTIVE = ["queued", "running", "paused"];
 const DONE = ["completed", "done", "success"];
 const FAILED = ["failed", "error", "cancelled"];
 
-const ACCENT = "var(--primary)";
 function statusBucket(s) {
   if (ACTIVE.includes(s)) return "active";
   if (DONE.includes(s)) return "done";
   if (FAILED.includes(s)) return "failed";
   return "other";
-}
-
-function Sparkline({ data, color = ACCENT, height = 36, width = 96 }) {
-  const series = (data && data.length > 1 ? data : [0, 0]).map((v, i) => ({ i, v }));
-  const id = `spk-${Math.random().toString(36).slice(2, 8)}`;
-  return (
-    <AreaChart width={width} height={height} data={series} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={0.45} />
-          <stop offset="100%" stopColor={color} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.8} fill={`url(#${id})`} isAnimationActive={false} dot={false} />
-    </AreaChart>
-  );
 }
 
 function buildActivitySeries(tasks, days = 30) {
@@ -134,8 +113,8 @@ export function DashboardView({
   }, [tasks, models]);
 
   const activitySeries = useMemo(() => buildActivitySeries(tasks, 30), [tasks]);
-  const sparkVals = activitySeries.slice(-12).map((d) => d.runs);
 
+  const availableModels = models.filter((model) => isUserFacingModel(model, selectedModelObject?.key === "dry-run"));
   const topModels = useMemo(() => {
     const usage = new Map();
     for (const t of tasks) usage.set(t.model || "—", (usage.get(t.model || "—") || 0) + 1);
@@ -156,15 +135,15 @@ export function DashboardView({
   const privacyLocked = security?.privacyLock ?? security?.privacy_lock;
 
   const kpis = [
-    { label: "Models Registered", badge: "live", value: stats.modelCount, delta: `${stats.enabledModels} enabled`, tone: "up", spark: models.map((_, i) => (i % 4) + 1), icon: Sparkles },
-    { label: "Total Runs", badge: "all-time", value: stats.totalTasks.toLocaleString(), delta: `${stats.active} active`, tone: stats.active > 0 ? "up" : "neutral", spark: sparkVals, icon: ListChecks },
-    { label: "Success Rate", badge: "tasks", value: `${stats.successRate}%`, delta: `${stats.done} completed`, tone: stats.totalTasks === 0 ? "neutral" : stats.successRate >= 50 ? "up" : "down", spark: sparkVals.map((v) => v + 1), icon: TrendingUp },
-    { label: "Deployments", badge: "warsat", value: stats.managedModels, delta: privacyLocked ? "privacy locked" : "ready", tone: "neutral", spark: [1, 2, 2, 3, 2, 4], icon: Rocket },
+    { label: "Models Registered", value: stats.modelCount, delta: `${stats.enabledModels} enabled`, icon: Sparkles },
+    { label: "Total Runs", value: stats.totalTasks.toLocaleString(), delta: `${stats.active} active`, icon: ListChecks },
+    { label: "Success Rate", value: `${stats.successRate}%`, delta: `${stats.done} completed`, icon: TrendingUp },
+    { label: "Deployments", value: stats.managedModels, delta: privacyLocked ? "privacy locked" : "ready", icon: Rocket },
   ];
 
   function submitChat(e) {
     e.preventDefault();
-    if (!objective.trim()) return;
+    if (!objective.trim() || healthy === false) return;
     sendTask?.();
   }
 
@@ -176,47 +155,46 @@ export function DashboardView({
       tabIndex="-1"
     >
       <motion.div
-        className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 p-7"
+        className="dashboard-layout mx-auto flex w-full min-w-0 max-w-[1500px] flex-col"
         variants={stagger}
         initial="hidden"
         animate="show"
       >
         {/* Topbar */}
-        <motion.div variants={fadeUp} className="flex items-start justify-between gap-5">
+        <motion.div variants={fadeUp} className="dashboard-heading flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">
-              <span className="sheen-text">Operations</span> <span className="text-muted-foreground">Overview</span>
+              Dashboard
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Live snapshot of your local AI fleet, runs, and deployments.
+              Models and activity on this workstation
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="glass hidden items-center gap-2 rounded-full px-4 py-2 text-sm text-muted-foreground sm:flex">
-              <Search size={15} /> <span>Search…</span>
-            </div>
+          <div className="dashboard-actions flex min-w-0 items-center gap-2">
+            <Button type="button" variant="outline" className="hidden sm:flex" aria-label="Search Rasputin commands and history"
+              onClick={() => window.dispatchEvent(new Event("rasputin:open-command-palette"))}>
+              <Search size={16} /> Search
+            </Button>
             {taskAccess && <Button variant="outline" size="icon" className="rounded-full" onClick={() => go("activity")} aria-label="Activity">
               <Bell size={16} />
             </Button>}
             {adminAccess && <button
               type="button"
               onClick={() => go("models")}
-              className="glass flex items-center gap-2 rounded-full py-1.5 pl-2 pr-3.5 text-sm transition-colors hover:border-primary/30"
+              className="flex min-w-0 items-center gap-2 text-sm"
             >
-              <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-primary to-emerald-700 text-primary-foreground">
-                <Cpu size={14} />
-              </span>
-              {displayModelName(selectedModelObject, models)}
+              <Cpu size={16} className="shrink-0" />
+              <span className="truncate">{displayModelName(selectedModelObject, models)}</span>
             </button>}
           </div>
         </motion.div>
 
         <motion.div variants={fadeUp} data-testid="work-mode-switcher" aria-labelledby="work-mode-title">
-          <Card className="glow-card p-5">
+          <div className="dashboard-modes">
             <div className="mb-3">
               <h2 id="work-mode-title" className="text-base font-semibold">Choose your work mode</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Workstation execution and the Rasputin personality stay separate, while sharing the local safety and context boundaries.
+                Workstation and Assistant work separately while sharing the local safety and context boundaries.
               </p>
             </div>
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" role="navigation" aria-label="Workstation and Assistant modes">
@@ -228,7 +206,7 @@ export function DashboardView({
                     <p className="mt-0.5 text-xs text-muted-foreground">Chat, coding tasks, workspaces, models, and review.</p>
                   </div>
                 </div>
-                <Button type="button" size="sm" variant="outline" className="w-full shrink-0 sm:w-auto" onClick={() => go("chat")} data-testid="dashboard-open-workstation">
+                <Button type="button" size="sm" variant="outline" className="w-full shrink-0 sm:w-auto" onClick={() => go(taskAccess ? "chat" : "workspaces")} data-testid="dashboard-open-workstation">
                   Open workstation
                 </Button>
               </div>
@@ -245,104 +223,95 @@ export function DashboardView({
                 </Button>
               </div>
             </div>
-          </Card>
+          </div>
         </motion.div>
 
         {/* KPI row */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="dashboard-totals">
           {kpis.map((k) => {
             const Icon = k.icon;
             return (
               <motion.div key={k.label} variants={fadeUp}>
-                <Card className="glow-card relative overflow-hidden p-5">
-                  <div className="mb-2.5 flex items-center gap-2 text-sm text-muted-foreground">
-                    <Icon size={14} /> <span>{k.label}</span>
-                    <Badge variant="muted" className="ml-auto">{k.badge}</Badge>
-                  </div>
-                  <div className="text-3xl font-bold tracking-tight">
-                    <CountUp value={k.value} />
-                  </div>
-                  <Badge variant={k.tone === "up" ? "up" : k.tone === "down" ? "down" : "muted"} className="mt-2.5">
-                    {k.tone === "up" && <ChevronUp size={12} />}
-                    {k.tone === "down" && <ArrowUpRight size={12} />}
-                    {k.delta}
-                  </Badge>
-                  <div className="pointer-events-none absolute bottom-3.5 right-3.5 hidden opacity-90 sm:block">
-                    <Sparkline data={k.spark} />
-                  </div>
-                </Card>
+                <span className="flex items-center gap-2"><Icon size={15} aria-hidden="true" />{k.label}</span>
+                <strong>{k.value}</strong>
+                <span>{k.delta}</span>
               </motion.div>
             );
           })}
         </div>
 
-        {/* Hero chart + donut */}
-        <motion.div variants={fadeUp} className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
-          <Card className="glow-card p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="text-base font-semibold">Run Activity <span className="text-muted-foreground">· 30d</span></div>
-              <div className="flex gap-1 rounded-full border border-border bg-background p-1">
-                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">Daily</span>
-                <button className="rounded-full px-3 py-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => go("activity")}>View all</button>
+        {stats.totalTasks > 0 && (
+          <motion.div variants={fadeUp} className="dashboard-charts grid grid-cols-1 lg:grid-cols-[2fr_1fr]">
+            <Card className="glow-card p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="text-base font-semibold">Run Activity <span className="text-muted-foreground">· 30d</span></div>
+                <div className="flex gap-1 rounded-full border border-border bg-background p-1">
+                  <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">Daily</span>
+                  {taskAccess && <button className="rounded-full px-3 py-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => go("activity")}>View all</button>}
+                </div>
               </div>
-            </div>
-            <div className="h-[240px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={activitySeries} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
-                  <defs>
-                    <linearGradient id="heroFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="day" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} interval={6} minTickGap={20} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
-                  <Area type="monotone" dataKey="runs" stroke="var(--primary)" strokeWidth={2.4} fill="url(#heroFill)" isAnimationActive={false} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
+              <div className="h-[240px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={activitySeries} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
+                    <defs>
+                      <linearGradient id="heroFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.3} />
+                        <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="day" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} interval={6} minTickGap={20} />
+                    <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
+                    <Area type="monotone" dataKey="runs" stroke="var(--primary)" strokeWidth={2.4} fill="url(#heroFill)" isAnimationActive={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
 
-          <Card className="glow-card p-5">
-            <div className="mb-4 text-base font-semibold">Runs by Status</div>
-            {donut.length ? (
-              <>
-                <div className="relative grid h-[170px] place-items-center">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={donut} dataKey="value" nameKey="name" innerRadius={56} outerRadius={78} paddingAngle={3} cornerRadius={6} stroke="none">
-                        {donut.map((s) => <Cell key={s.name} fill={s.color} />)}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="absolute text-center">
-                    <strong className="text-2xl">{stats.totalTasks}</strong>
-                    <div className="text-xs text-muted-foreground">runs</div>
+            <Card className="glow-card p-5">
+              <div className="mb-4 text-base font-semibold">Runs by Status</div>
+              <div className="relative grid h-[170px] place-items-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={donut} dataKey="value" nameKey="name" innerRadius={56} outerRadius={78} paddingAngle={3} cornerRadius={6} stroke="none">
+                      {donut.map((s) => <Cell key={s.name} fill={s.color} />)}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="absolute text-center">
+                  <strong className="text-2xl">{stats.totalTasks}</strong>
+                  <div className="text-xs text-muted-foreground">runs</div>
+                </div>
+              </div>
+              <div className="mt-3.5 flex flex-col gap-2">
+                {donut.map((s) => (
+                  <div key={s.name} className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span className="size-2.5 rounded-full" style={{ background: s.color }} />
+                    {s.name} · {s.value}
                   </div>
-                </div>
-                <div className="mt-3.5 flex flex-col gap-2">
-                  {donut.map((s) => (
-                    <div key={s.name} className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <span className="size-2.5 rounded-full" style={{ background: s.color }} />
-                      {s.name} · {s.value}
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="py-7 text-center text-sm text-muted-foreground">No runs yet</div>
-            )}
-          </Card>
-        </motion.div>
+                ))}
+              </div>
+            </Card>
+          </motion.div>
+        )}
 
         {/* Top models + quick chat */}
-        <motion.div variants={fadeUp} className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+        <motion.div variants={fadeUp} className="grid grid-cols-1 lg:grid-cols-[2fr_1fr]">
           <Card className="glow-card p-5">
             <div className="mb-4 flex items-center justify-between">
-              <div className="text-base font-semibold">Top Models <span className="text-muted-foreground">· by runs</span></div>
+              <div className="text-base font-semibold">{stats.totalTasks ? "Model usage" : "Model availability"}</div>
               {adminAccess && <Button variant="ghost" size="pill" onClick={() => go("models")}>Manage</Button>}
             </div>
-            {topModels.length ? (
+            {availableModels.length && !stats.totalTasks ? (
+              <div className="dashboard-availability">
+                {availableModels.slice(0, 5).map((model) => (
+                  <div key={model.key}>
+                    <strong>{displayModelName(model, models)}</strong>
+                    <span>{isModelHealthy(model) ? "Ready" : "Not ready"}</span>
+                  </div>
+                ))}
+                <p>After your first run, you’ll see model usage and a 30-day activity chart here.</p>
+              </div>
+            ) : stats.totalTasks && topModels.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[440px] border-collapse">
                   <thead>
@@ -374,7 +343,7 @@ export function DashboardView({
                 </table>
               </div>
             ) : (
-              <div className="py-7 text-center text-sm text-muted-foreground">No models registered yet.</div>
+              <div className="py-7 text-center text-sm text-muted-foreground">No chat models available yet.</div>
             )}
           </Card>
 
@@ -384,7 +353,7 @@ export function DashboardView({
               {taskAccess && <Button variant="ghost" size="pill" onClick={() => go("chat")}>Open full chat</Button>}
             </div>
             {taskAccess ? <><p className="mb-3 text-sm text-muted-foreground">
-              Start a run with {displayModelName(selectedModelObject, models)}.
+              {healthy ? `Start a run with ${displayModelName(selectedModelObject, models)}.` : "Open Chat to choose a working model before sending."}
             </p>
             <form className="flex flex-1 flex-col gap-3" onSubmit={submitChat}>
               <textarea
@@ -410,7 +379,7 @@ export function DashboardView({
         <Card className="glow-card p-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="text-base font-semibold">Live Status</div>
-            <Button variant="ghost" size="pill" onClick={() => go("activity")}>Activity</Button>
+            {taskAccess && <Button variant="ghost" size="pill" onClick={() => go("activity")}>Activity</Button>}
           </div>
           <div className="grid grid-cols-1 gap-x-5 gap-y-1 md:grid-cols-3">
             <Metric icon={Activity} name="Active runs" delta={`${stats.active} in flight`} value={stats.active} />
@@ -418,7 +387,7 @@ export function DashboardView({
             <Metric icon={GitBranch} name="Failed / cancelled" delta="needs review" value={stats.failed} />
             <Metric icon={ShieldCheck} name="Pending approvals" delta={approvalCount ? "action needed" : "all clear"} value={approvalCount} />
             <Metric icon={Boxes} name="Enabled models" delta={`${stats.modelCount} total`} value={stats.enabledModels} />
-            <Metric icon={Layers} name="Managed deployments" delta="warsat" value={stats.managedModels} />
+            <Metric icon={Layers} name="Managed models" delta="configured" value={stats.managedModels} />
           </div>
         </Card>
         </motion.div>

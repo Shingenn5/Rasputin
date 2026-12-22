@@ -502,7 +502,7 @@ export function HomeView(props) {
           <div className="cc-status-item" title={`${privacyTitle}: ${privacyDetail}`}>
             <ShieldCheck size={14} /> <span>{privacyTitle}</span>
           </div>
-          <button className="icon-button" type="button" aria-label="Open settings" onClick={() => go("settings", "general")}>
+          <button className="icon-button" type="button" aria-label="Open settings" onClick={() => go("settings", props.role === "admin" ? "general" : "about")}>
             <Settings size={18} />
           </button>
         </div>
@@ -525,23 +525,22 @@ export function HomeView(props) {
             {!hasHealthyRouteableChatModel && (
               <section className="chat-launch-readiness" data-testid="chat-launch-readiness" role="region" aria-labelledby="chat-launch-readiness-title">
                 <div>
-                  <p className="cc-empty-kicker">SETUP REQUIRED</p>
-                  <h2 id="chat-launch-readiness-title">Choose a working model before you send</h2>
-                  <p>No healthy chat model is available yet. Deploy one, connect an existing local endpoint, or safely explore the workflow in Testing Mode.</p>
+                  <h2 id="chat-launch-readiness-title">No chat model is ready</h2>
+                  <p>{props.role === "admin"
+                    ? "Load a model to send messages. Testing Mode uses sample replies."
+                    : "Ask an administrator to load a chat model before you send."}</p>
                 </div>
-                <div className="chat-launch-readiness-actions">
+                {props.role === "admin" && <div className="chat-launch-readiness-actions">
                   <button type="button" className="w2-button is-primary" onClick={onOpenModels}>Find a model</button>
                   <button type="button" className="w2-button" onClick={onConnectLocalEndpoint}>Connect endpoint</button>
                   <button type="button" className="w2-button" onClick={onEnableTestingMode}>Try Testing Mode</button>
-                </div>
+                </div>}
               </section>
             )}
             {orderedHomeTasks.length === 0 ? (
               <div className="cc-quick-action-center">
-                <div className="cc-empty-mark" aria-hidden="true"><span>R</span><i /><b /></div>
-                <p className="cc-empty-kicker">READY · PRIVATE · LOCAL</p>
-                <h1 className="cc-objective-title">What should we tackle?</h1>
-                <p className="cc-objective-subtitle">Start with a goal, or choose a direction. Rasputin will keep the work grounded in your active workspace.</p>
+                <h1 className="cc-objective-title">{hasHealthyRouteableChatModel ? "What should we tackle?" : "Draft a prompt"}</h1>
+                <p className="cc-objective-subtitle">Write your own message or start with a recipe.</p>
                 <div className="cc-quick-actions" aria-label="Featured prompt recipes">
                   {featuredPromptRecipes.map((item) => (
                     <button
@@ -551,8 +550,8 @@ export function HomeView(props) {
                       data-testid="featured-prompt-recipe"
                       onClick={() => openRecipePanel(item.mode, item.id)}
                     >
-                      <span><small>{labelize(item.mode)} recipe</small>{item.title}</span>
-                      <BookOpen size={14} aria-hidden="true" />
+                      <span>{item.title}</span>
+                      <ChevronRight size={16} aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -881,7 +880,7 @@ export function HomeView(props) {
                     setModelPanelOpen(false);
                     window.requestAnimationFrame(() => modelButtonRef.current?.focus());
                   }}
-                  onOpenModels={onOpenModels}
+                  onOpenModels={props.role === "admin" ? onOpenModels : undefined}
                   onLoadModel={(model) => { setModelPanelOpen(false); setLoadDialogModel(model); }}
                   returnFocusRef={modelButtonRef}
                   close={() => {

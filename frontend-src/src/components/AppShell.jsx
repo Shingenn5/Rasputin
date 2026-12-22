@@ -1,12 +1,11 @@
 import React from "react";
-import { Box, Laptop, Menu, ShieldAlert, X } from "lucide-react";
+import { Menu, Search, ShieldAlert, X } from "lucide-react";
 import { DashSidebar } from "./shell/DashSidebar.jsx";
 import { CommandPalette } from "./CommandPalette.jsx";
 import { HardwareMonitor } from "./shell/HardwareMonitor.jsx";
 import { useSettingsStore } from "../features/settings/settingsStore.js";
 
 export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarProps, trustedWorkspace, onRevokeTrust, commandPaletteProps, models }) {
-  const nativeRuntime = Boolean(sidebarProps?.desktopOnly) || sidebarProps?.runtimeMode === "native";
   const showLiveUsage = useSettingsStore((state) => state.hardware?.showLiveUsage === true);
   const refreshIntervalMs = useSettingsStore((state) => state.hardware?.refreshIntervalMs ?? 2000);
   const mobileSidebarTriggerRef = React.useRef(null);
@@ -75,7 +74,7 @@ export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarPro
               </div>
             )}
             {/* Mobile topbar — hamburger + brand, hidden on sm+ */}
-            <div className="flex items-center gap-3 border-b border-border bg-sidebar/90 px-3 py-2.5 backdrop-blur-sm sm:hidden">
+            <div className="ras-mobile-bar flex items-center gap-3 border-b border-border px-3 sm:hidden">
               <button
                 ref={mobileSidebarTriggerRef}
                 type="button"
@@ -89,12 +88,10 @@ export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarPro
                 <Menu size={18} />
               </button>
               <span className="ras-mobile-brand text-sm font-semibold text-foreground">Rasputin</span>
-              {!sidebarProps?.desktopOnly && (
-                <span className="ras-mobile-runtime ml-auto inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  {nativeRuntime ? <Laptop size={12} aria-hidden="true" /> : <Box size={12} aria-hidden="true" />}
-                  {nativeRuntime ? "Native" : "Docker"}
-                </span>
-              )}
+              <button type="button" className="ml-auto grid place-items-center" aria-label="Search Rasputin"
+                onClick={() => window.dispatchEvent(new Event("rasputin:open-command-palette"))}>
+                <Search size={18} aria-hidden="true" />
+              </button>
             </div>
           </div>
           <HardwareMonitor enabled={showLiveUsage} refreshIntervalMs={refreshIntervalMs} models={models} />

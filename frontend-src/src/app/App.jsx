@@ -140,6 +140,7 @@ export function App() {
   const [loginStatus, setLoginStatus] = useState("");
   const [session, setSession] = useState(null);
   const [view, setView] = useState("home");
+  const [connectOnArrival, setConnectOnArrival] = useState(false);
   const [settingsSection, setSettingsSection] = useState("general");
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorageFlag("rasputin-sidebar-collapsed", false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -870,6 +871,7 @@ export function App() {
       setGlobalStatus("This account does not include this area.");
       return;
     }
+    setConnectOnArrival(effectiveView === "models" && options.connect === true);
     applyView(effectiveView, section);
     const nextHash = routeHashFor(effectiveView, section);
     if (options.fromHistory) {
@@ -1223,18 +1225,25 @@ export function App() {
       onRevokeTrust={() => trustedWorkspace && setWorkspaceTrust(trustedWorkspace.id, false)}
       commandPaletteProps={{
         commands: [
-          { label: "Start a new chat", hint: "Create a clean Rasputin conversation.", keywords: "new message", action: startNewChat },
-          { label: "Open chat", hint: "Continue the active conversation.", action: () => go("chat") },
+          ...(canAccessRoute(session?.role, "chat") ? [
+            { label: "Start a new chat", hint: "Create a clean Rasputin conversation.", keywords: "new message", action: startNewChat },
+            { label: "Open chat", hint: "Continue the active conversation.", action: () => go("chat") },
+            { label: "Open history", hint: "Review conversations, runs, failures, and notifications.", keywords: "activity queue", action: () => go("activity") },
+          ] : []),
+          { label: "Open dashboard", hint: "See model and task activity.", keywords: "home overview", action: () => go("home") },
           { label: "Open project", hint: "Choose a folder and work from it.", keywords: "folder workspace", action: () => go("workspaces") },
-          { label: "Open history", hint: "Review conversations, runs, failures, and notifications.", keywords: "activity notifications queue", action: () => go("activity") },
-          { label: "Open models", hint: "Browse, download, and load local models.", action: () => go("models") },
-          { label: "Open Model Hub", hint: "Find and download model variants.", action: () => go("discover") },
-          { label: "Open API", hint: "Create API keys and connect local models to other tools.", action: () => go("api") },
-          { label: "Open Training", hint: "Prepare datasets and fine-tune a local model.", action: () => go("training") },
-          { label: "Open Scheduled", hint: "Review saved schedule definitions.", action: () => go("schedules") },
+          ...(canAccessRoute(session?.role, "models") ? [
+            { label: "Open models", hint: "Browse, download, and load local models.", keywords: "library installed", action: () => go("models") },
+            { label: "Open Model Hub", hint: "Find and download model variants.", keywords: "discover gguf", action: () => go("discover") },
+            { label: "Connect endpoint", hint: "Use a running local model server.", action: () => go("models", undefined, { connect: true }) },
+            { label: "Open API", hint: "Create API keys and connect local models to other tools.", action: () => go("api") },
+            { label: "Open Training", hint: "Prepare datasets and fine-tune a local model.", action: () => go("training") },
+            { label: "Open task templates", hint: "Review saved task instructions.", keywords: "schedules scheduled", action: () => go("schedules") },
+            { label: "Open evaluations", hint: "Compare model responses.", keywords: "trials", action: () => go("trials") },
+          ] : []),
           { label: "Open Rasputin assistant", hint: "Review identity, model packs, plans, and broker handoffs.", keywords: "jarvis friday voice orchestration", action: () => go("assistant") },
           { label: "Open artifacts", hint: "Browse generated files and evidence.", keywords: "archive output", action: () => go("archive") },
-          { label: "Open settings", hint: "Configure the application, models, hardware, and integrations.", action: () => go("settings", "general") },
+          { label: "Open settings", hint: "Review Rasputin settings and version information.", action: () => go("settings", session?.role === "admin" ? "general" : "about") },
         ],
         onOpenTask: openTaskDetails,
         onOpenSession: resumeSession,
@@ -1359,18 +1368,18 @@ export function App() {
         setSelectedContextCapsuleId={setSelectedTaskContextCapsuleId}
         hasHealthyRouteableChatModel={hasHealthyRouteableChatModel}
         onOpenModels={() => go("models")}
-        onConnectLocalEndpoint={() => go("models")}
+        onConnectLocalEndpoint={() => go("models", undefined, { connect: true })}
         onEnableTestingMode={() => {
           updateTestingMode(true);
           setOnboarded(true);
-          go("home");
+          go("chat");
         }}
         eventConnectionStatus={eventConnectionStatus}
         modeBlocked={modeBlocked}
         setPrompt={(prompt, mode) => {
           setObjective(prompt);
           chooseTaskMode(mode === "analyze files" ? "analyze" : mode || "chat");
-          go("home");
+          go("chat");
           setGlobalStatus(`${mode} prompt loaded.`);
         }}
       />
@@ -1409,7 +1418,7 @@ export function App() {
         setPrompt={(prompt, mode) => {
           setObjective(prompt);
           chooseTaskMode(mode === "analyze files" ? "analyze" : mode || "analyze");
-          go("home");
+          go("chat");
           setGlobalStatus("Workspace analysis prompt loaded.");
         }}
       />
@@ -1539,6 +1548,8 @@ export function App() {
       />
       {/* Onboarding owns focus until dismissed. */}
       {!showOnboarding && <DeferredView active={ready && ["models", "discover"].includes(view)}><ModelsView
+        connectOnArrival={connectOnArrival}
+        onConnectionShown={() => setConnectOnArrival(false)}
         view={view}
         models={models}
         selectedModelObject={selectedModelObject}
@@ -1704,7 +1715,7 @@ export function App() {
           hasSeededModels={models.length > 0}
           onDiscoverModels={() => { setOnboarded(true); go("discover"); }}
           onOpenRegistry={() => { setOnboarded(true); go("models"); }}
-          onConnectLocalEndpoint={() => { setOnboarded(true); go("models"); }}
+          onConnectLocalEndpoint={() => { setOnboarded(true); go("models", undefined, { connect: true }); }}
           onEnableTestingMode={() => { updateTestingMode(true); setOnboarded(true); go("home"); }}
           onDismiss={() => setOnboarded(true)}
         />

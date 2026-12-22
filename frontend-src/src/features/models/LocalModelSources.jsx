@@ -1,7 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { postJson } from "../../api/client.js";
 
-export function LocalModelSources({ onImported }) {
+export function LocalModelSources({ onImported, initiallyOpen = false, focusEndpoint, onConnectionShown }) {
+  const endpointRef = useRef(null);
+  useEffect(() => {
+    if (!focusEndpoint) return;
+    const input = endpointRef.current;
+    for (let parent = input.closest("details"); parent; parent = parent.parentElement.closest("details")) {
+      parent.open = true;
+    }
+    input.focus();
+    input.scrollIntoView({ block: "center" });
+    onConnectionShown?.();
+  }, [focusEndpoint, onConnectionShown]);
   const [folder, setFolder] = useState("");
   const [endpoint, setEndpoint] = useState("http://127.0.0.1:8888/v1");
   const [apiKey, setApiKey] = useState("");
@@ -24,7 +35,7 @@ export function LocalModelSources({ onImported }) {
     await onImported?.();
     setMessage(`${result.registered?.length || 0} models added; ${result.existing?.length || 0} already registered.${result.truncated ? " Scan limit reached; choose a narrower folder and scan again." : ""}`);
   });
-  return <details className="local-model-sources" data-testid="local-model-sources">
+  return <details className="local-model-sources" data-testid="local-model-sources" open={initiallyOpen}>
     <summary>Import from other apps · Unsloth, LM Studio, Ollama</summary>
     <p>Reuse GGUF files without copying or downloading them again. Load and tune imported files in My Models. Keep the original files available.</p>
     <button type="button" className="w2-button" disabled={busy} onClick={() => scan()}>Scan known model folders</button>
@@ -45,7 +56,7 @@ export function LocalModelSources({ onImported }) {
         setProbedEndpoint(result.baseUrl);
         setMessage(`${result.models?.length || 0} models found at this endpoint.`);
       }); }}>
-        <label>Local API address<input className="w2-input" type="url" required value={endpoint} onChange={(event) => { setEndpoint(event.target.value); setFound([]); }} /></label>
+        <label>Local API address<input ref={endpointRef} className="w2-input" type="url" required value={endpoint} onChange={(event) => { setEndpoint(event.target.value); setFound([]); }} /></label>
         <label>API key (if required)<input className="w2-input" type="password" autoComplete="off" value={apiKey} onChange={(event) => { setApiKey(event.target.value); setFound([]); }} /></label>
         <button className="w2-button" disabled={busy}>Find served models</button>
       </form>
