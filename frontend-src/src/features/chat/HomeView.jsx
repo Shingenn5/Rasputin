@@ -5,7 +5,7 @@ import { ModelLoadDialog } from "../models/ModelLoadDialog.jsx";
 import { useChatCommands } from "./useChatCommands.js";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Bot, BookOpen, Box, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, ListPlus, Laptop, Paperclip, PanelLeftOpen, Settings, ShieldCheck, SquareSlash, Square, X } from "lucide-react";
+import { ArrowUp, Bot, BookOpen, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, CodeXml, FileText, FolderOpen, Globe, ListPlus, Paperclip, PanelLeftOpen, PenLine, ShieldCheck, SquareSlash, Square, X } from "lucide-react";
 
 import { displayModelName, labelize, modelHealthLine, runtimeStatus } from "../../lib/display.js";
 import { useReliableAction } from "../../lib/actionRegistry.js";
@@ -95,8 +95,13 @@ const modePlaceholders = {
   review: "What output should we review?",
 };
 
-const featuredPromptRecipes = featuredRecipes()
-  .filter((item) => ["analyze", "research", "code", "write"].includes(item.mode));
+const quickStarts = {
+  analyze: { icon: FileText, label: "Summarize" },
+  research: { icon: Globe, label: "Research" },
+  code: { icon: CodeXml, label: "Debug" },
+  write: { icon: PenLine, label: "Write" },
+};
+const featuredPromptRecipes = featuredRecipes().filter((item) => quickStarts[item.mode]);
 
 export function HomeView(props) {
   const {
@@ -481,30 +486,23 @@ export function HomeView(props) {
           <button className="icon-button cc-nav-trigger" type="button" aria-label="Toggle navigation" onClick={toggleSidebar}>
             <PanelLeftOpen size={19} />
           </button>
-          <div className="cc-logo">
-            <span className="ras-brand-sigil ras-brand-sigil-sm" aria-hidden="true"><img src="/static/rasputin-logo.png" alt="" className="ras-brand-logo" /></span>
-            <span><strong>Rasputin</strong><small>{activeWorkspaceName || "No workspace selected"}</small></span>
-          </div>
+          <button type="button" className="chat-workspace" onClick={() => go("workspaces")} title="Open project files">
+            <FolderOpen size={16} aria-hidden="true" />
+            <span>{activeWorkspaceName || "Open project"}</span>
+          </button>
         </div>
         <div className="cc-status-area">
-          <div className="cc-status-item cc-runtime-status" title={security?.native ? "Native workstation runtime" : "Docker server runtime"}>
-            {security?.native ? <Laptop size={14} aria-hidden="true" /> : <Box size={14} aria-hidden="true" />}
-            <span>{security?.native ? "Native" : "Docker"}</span>
-          </div>
           <div
             className={"cc-status-item event-connection-status status-" + eventConnectionStatus}
             data-testid="event-connection-status"
             role="status"
             aria-live="polite"
           >
-            <span>{eventConnectionLabel}</span>
+            <span className={eventConnectionLabel === "Live updates" ? "sr-only" : undefined}>{eventConnectionLabel}</span>
           </div>
           <div className="cc-status-item" title={`${privacyTitle}: ${privacyDetail}`}>
             <ShieldCheck size={14} /> <span>{privacyTitle}</span>
           </div>
-          <button className="icon-button" type="button" aria-label="Open settings" onClick={() => go("settings", props.role === "admin" ? "general" : "about")}>
-            <Settings size={18} />
-          </button>
         </div>
       </header>
 
@@ -524,36 +522,47 @@ export function HomeView(props) {
           <div className="cc-chat-column">
             {!hasHealthyRouteableChatModel && (
               <section className="chat-launch-readiness" data-testid="chat-launch-readiness" role="region" aria-labelledby="chat-launch-readiness-title">
-                <div>
-                  <h2 id="chat-launch-readiness-title">No chat model is ready</h2>
-                  <p>{props.role === "admin"
-                    ? "Load a model to send messages. Testing Mode uses sample replies."
-                    : "Ask an administrator to load a chat model before you send."}</p>
-                </div>
-                {props.role === "admin" && <div className="chat-launch-readiness-actions">
-                  <button type="button" className="w2-button is-primary" onClick={onOpenModels}>Find a model</button>
-                  <button type="button" className="w2-button" onClick={onConnectLocalEndpoint}>Connect endpoint</button>
-                  <button type="button" className="w2-button" onClick={onEnableTestingMode}>Try Testing Mode</button>
-                </div>}
+                <h2 id="chat-launch-readiness-title">{props.role === "admin"
+                  ? "Load a model to start chatting."
+                  : "Ask an administrator to load a chat model."}</h2>
+                {props.role === "admin" && <>
+                  <button type="button" className="chat-find-model" onClick={onOpenModels}>Find a model</button>
+                  <details className="chat-setup-options" onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.currentTarget.open = false;
+                      event.currentTarget.querySelector("summary").focus();
+                    }
+                  }}>
+                    <summary>More options <ChevronDown size={14} aria-hidden="true" /></summary>
+                    <div>
+                      <button type="button" onClick={onConnectLocalEndpoint}>Connect endpoint</button>
+                      <button type="button" onClick={onEnableTestingMode}>Try Testing Mode <small>Sample replies only</small></button>
+                    </div>
+                  </details>
+                </>}
               </section>
             )}
             {orderedHomeTasks.length === 0 ? (
               <div className="cc-quick-action-center">
-                <h1 className="cc-objective-title">{hasHealthyRouteableChatModel ? "What should we tackle?" : "Draft a prompt"}</h1>
-                <p className="cc-objective-subtitle">Write your own message or start with a recipe.</p>
+                <h1 className="cc-objective-title">What can I help with?</h1>
                 <div className="cc-quick-actions" aria-label="Featured prompt recipes">
-                  {featuredPromptRecipes.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="cc-quick-action-chip"
-                      data-testid="featured-prompt-recipe"
-                      onClick={() => openRecipePanel(item.mode, item.id)}
-                    >
-                      <span>{item.title}</span>
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </button>
-                  ))}
+                  {featuredPromptRecipes.map((item) => {
+                    const { icon: Icon, label } = quickStarts[item.mode];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="cc-quick-action-chip"
+                        data-testid="featured-prompt-recipe"
+                        title={item.title}
+                        aria-label={label + " · " + item.title}
+                        onClick={() => openRecipePanel(item.mode, item.id)}
+                      >
+                        <Icon size={16} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (

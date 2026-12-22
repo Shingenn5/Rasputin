@@ -4,7 +4,7 @@ import {
   Boxes,
   Bell,
   CheckCircle2,
-  Cpu,
+  ChevronRight,
   GitBranch,
   Layers,
   ListChecks,
@@ -162,69 +162,33 @@ export function DashboardView({
       >
         {/* Topbar */}
         <motion.div variants={fadeUp} className="dashboard-heading flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">
-              Dashboard
-            </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Models and activity on this workstation
-            </p>
-          </div>
+          <h1>Dashboard</h1>
           <div className="dashboard-actions flex min-w-0 items-center gap-2">
-            <Button type="button" variant="outline" className="hidden sm:flex" aria-label="Search Rasputin commands and history"
+            <Button type="button" variant="ghost" size="icon" className="hidden sm:flex"
+              aria-label="Search Rasputin commands and history" title="Search (Ctrl+K)"
               onClick={() => window.dispatchEvent(new Event("rasputin:open-command-palette"))}>
-              <Search size={16} /> Search
+              <Search size={17} />
             </Button>
-            {taskAccess && <Button variant="outline" size="icon" className="rounded-full" onClick={() => go("activity")} aria-label="Activity">
-              <Bell size={16} />
+            {taskAccess && <Button variant="ghost" size="icon" onClick={() => go("activity")} aria-label="Activity" title="Activity">
+              <Bell size={17} />
             </Button>}
-            {adminAccess && <button
-              type="button"
-              onClick={() => go("models")}
-              className="flex min-w-0 items-center gap-2 text-sm"
-            >
-              <Cpu size={16} className="shrink-0" />
-              <span className="truncate">{displayModelName(selectedModelObject, models)}</span>
-            </button>}
           </div>
         </motion.div>
 
-        <motion.div variants={fadeUp} data-testid="work-mode-switcher" aria-labelledby="work-mode-title">
-          <div className="dashboard-modes">
-            <div className="mb-3">
-              <h2 id="work-mode-title" className="text-base font-semibold">Choose your work mode</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Workstation and Assistant work separately while sharing the local safety and context boundaries.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" role="navigation" aria-label="Workstation and Assistant modes">
-              <div className="flex min-w-0 flex-col items-stretch justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 items-start gap-3">
-                  <Boxes size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-semibold">Workstation</h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">Chat, coding tasks, workspaces, models, and review.</p>
-                  </div>
-                </div>
-                <Button type="button" size="sm" variant="outline" className="w-full shrink-0 sm:w-auto" onClick={() => go(taskAccess ? "chat" : "workspaces")} data-testid="dashboard-open-workstation">
-                  Open workstation
-                </Button>
-              </div>
-              <div className="flex min-w-0 flex-col items-stretch justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 items-start gap-3">
-                  <Sparkles size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-semibold">Assistant</h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">Personality, lasting context, voice, and reviewed handoffs.</p>
-                  </div>
-                </div>
-                <Button type="button" size="sm" className="w-full shrink-0 sm:w-auto" onClick={() => go("assistant")} data-testid="dashboard-open-assistant">
-                  Open Assistant
-                </Button>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+        <motion.nav variants={fadeUp} data-testid="work-mode-switcher" className="dashboard-modes"
+          aria-label="Workstation and Assistant modes" aria-describedby="work-mode-help">
+          <span id="work-mode-help" className="sr-only">Workstation and Assistant work separately while sharing the local safety and context boundaries.</span>
+          <button type="button" onClick={() => go(taskAccess ? "chat" : "workspaces")} data-testid="dashboard-open-workstation">
+            <Boxes size={19} aria-hidden="true" />
+            <span><strong>Workstation</strong><small>{taskAccess ? "Chat, code and review files" : "Browse shared workspaces"}</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => go("assistant")} data-testid="dashboard-open-assistant">
+            <Sparkles size={19} aria-hidden="true" />
+            <span><strong>Assistant</strong><small>Memory, voice and plans</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </motion.nav>
 
         {/* KPI row */}
         <div className="dashboard-totals">
@@ -309,7 +273,6 @@ export function DashboardView({
                     <span>{isModelHealthy(model) ? "Ready" : "Not ready"}</span>
                   </div>
                 ))}
-                <p>After your first run, you’ll see model usage and a 30-day activity chart here.</p>
               </div>
             ) : stats.totalTasks && topModels.length ? (
               <div className="overflow-x-auto">
@@ -353,7 +316,7 @@ export function DashboardView({
               {taskAccess && <Button variant="ghost" size="pill" onClick={() => go("chat")}>Open full chat</Button>}
             </div>
             {taskAccess ? <><p className="mb-3 text-sm text-muted-foreground">
-              {healthy ? `Start a run with ${displayModelName(selectedModelObject, models)}.` : "Open Chat to choose a working model before sending."}
+              {healthy ? displayModelName(selectedModelObject, models) : "Choose a model in Chat before sending."}
             </p>
             <form className="flex flex-1 flex-col gap-3" onSubmit={submitChat}>
               <textarea
@@ -374,23 +337,17 @@ export function DashboardView({
           </Card>
         </motion.div>
 
-        {/* Live status */}
-        <motion.div variants={fadeUp}>
-        <Card className="glow-card p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div className="text-base font-semibold">Live Status</div>
-            {taskAccess && <Button variant="ghost" size="pill" onClick={() => go("activity")}>Activity</Button>}
-          </div>
+        <details className="dashboard-details">
+          <summary>Live status{approvalCount > 0 && <span> · {approvalCount} awaiting approval</span>}</summary>
           <div className="grid grid-cols-1 gap-x-5 gap-y-1 md:grid-cols-3">
-            <Metric icon={Activity} name="Active runs" delta={`${stats.active} in flight`} value={stats.active} />
-            <Metric icon={CheckCircle2} name="Completed" delta={`${stats.successRate}% success`} value={stats.done} />
-            <Metric icon={GitBranch} name="Failed / cancelled" delta="needs review" value={stats.failed} />
+            <Metric icon={Activity} name="Active runs" delta="in flight" value={stats.active} />
+            <Metric icon={CheckCircle2} name="Completed" delta={stats.totalTasks ? `${stats.successRate}% success` : "No runs yet"} value={stats.done} />
+            <Metric icon={GitBranch} name="Failed / cancelled" delta={stats.failed ? "needs review" : "none"} value={stats.failed} />
             <Metric icon={ShieldCheck} name="Pending approvals" delta={approvalCount ? "action needed" : "all clear"} value={approvalCount} />
             <Metric icon={Boxes} name="Enabled models" delta={`${stats.modelCount} total`} value={stats.enabledModels} />
             <Metric icon={Layers} name="Managed models" delta="configured" value={stats.managedModels} />
           </div>
-        </Card>
-        </motion.div>
+        </details>
       </motion.div>
     </section>
   );

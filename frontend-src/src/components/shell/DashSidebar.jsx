@@ -221,7 +221,6 @@ export function DashSidebar({
             <button type="button" className="ras-dashboard-link flex flex-col leading-tight" aria-label="Dashboard"
               title="Open dashboard" onClick={() => go("home")} aria-current={view === "home" ? "page" : undefined}>
               <span className="ras-sidebar-wordmark text-[1rem] font-bold tracking-tight">Rasputin</span>
-              <span className="text-[0.63rem] uppercase tracking-[0.12em] text-sidebar-foreground/45">Local AI</span>
             </button>
           )}
         </div>
@@ -236,7 +235,7 @@ export function DashSidebar({
           className={cn("ras-sidebar-search", !expanded && "is-collapsed")}
         >
           <Search size={17} aria-hidden="true" />
-          {expanded && <><span>Search anything</span><kbd aria-hidden="true">Ctrl K</kbd></>}
+          {expanded && <><span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></>}
         </button>
 
         {/* New chat */}
@@ -273,7 +272,7 @@ export function DashSidebar({
           )}
         >
           <FolderOpen size={18} className="shrink-0" />
-          {expanded && <span>Open Project</span>}
+          {expanded && <span>Open project</span>}
         </button>
 
         <div className="ras-navigation-scroll">
@@ -379,7 +378,6 @@ export function DashSidebar({
                   <span>{item.title || "Untitled chat"}</span>
                 </button>
               ))}
-              {!sessions.length && <p>Your conversations will appear here.</p>}
             </div>
           </section>
         )}

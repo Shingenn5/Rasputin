@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Card, Form, Row, Col, Badge, Spinner, Button } from "react-bootstrap";
-import { Monitor, ShieldAlert, BookOpen, Settings2, Save } from "lucide-react";
+import { Form, Row, Col, Badge, Spinner, Button } from "react-bootstrap";
+import { ShieldAlert, Settings2, Save } from "lucide-react";
 import { useSettingsStore } from "./settingsStore.js";
 import { updateSetting } from "./settingsActions.js";
 import { themeOptions } from "../../lib/constants.js";
@@ -41,7 +41,7 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
   };
 
   return (
-    <section className="settings-pane active animate-fade-in">
+    <section className="settings-pane general-preferences active animate-fade-in">
       <div className="mb-4 border-bottom pb-3 d-flex justify-content-between align-items-center">
         <div>
           <h2 className="mb-1"><Settings2 className="me-2 text-primary" size={28} />General Configuration</h2>
@@ -66,14 +66,8 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
       <Row className="g-4">
         {/* Left Column */}
         <Col md={6}>
-          <Card className="shadow-sm h-100 border-0 bg-body-tertiary">
-            <Card.Body>
-              <div className="d-flex align-items-center mb-4">
-                <div className="bg-primary bg-opacity-10 text-primary p-2 rounded me-3">
-                  <Monitor size={20} />
-                </div>
-                <h5 className="mb-0 fw-semibold">Aesthetics & UI</h5>
-              </div>
+          <div className="preference-fields">
+              <h3>Appearance</h3>
               
               <Form.Group className="mb-4">
                 <Form.Label className="fw-medium text-muted small text-uppercase tracking-wide">Platform Theme</Form.Label>
@@ -119,20 +113,13 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                 </Form.Select>
                 <Form.Text className="text-muted">Applies immediately and is saved as your Rasputin preference.</Form.Text>
               </Form.Group>
-            </Card.Body>
-          </Card>
+          </div>
         </Col>
 
         {/* Right Column */}
         <Col md={6}>
-          <Card className="shadow-sm h-100 border-0 bg-body-tertiary">
-            <Card.Body>
-              <div className="d-flex align-items-center mb-4">
-                <div className="bg-info bg-opacity-10 text-info p-2 rounded me-3">
-                  <BookOpen size={20} />
-                </div>
-                <h5 className="mb-0 fw-semibold">Environment</h5>
-              </div>
+          <div className="preference-fields">
+              <h3>Workspace and chat</h3>
               
               <Form.Group className="mb-4">
                 <Form.Label className="fw-medium text-muted small text-uppercase tracking-wide">Default Workspace Path</Form.Label>
@@ -148,7 +135,7 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                 <Form.Text className="text-muted">The root directory for new agent tasks and file outputs.</Form.Text>
               </Form.Group>
 
-              <div className="bg-body p-3 rounded border">
+              <div className="preference-switches">
                 <div className="d-flex justify-content-between align-items-center mb-3">
                   <div className="fw-medium">Markdown Formatting</div>
                   <Form.Check 
@@ -173,8 +160,7 @@ export function GeneralSettings({ theme, setTheme, motionMode = "full", setMotio
                   />
                 </div>
               </div>
-            </Card.Body>
-          </Card>
+          </div>
         </Col>
 
       </Row>

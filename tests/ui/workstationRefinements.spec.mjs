@@ -41,6 +41,21 @@ test("preferences save only edited fields, retain a failed edit and survive relo
   await expect(markdown).toBeChecked({ checked: !initial });
 });
 
+test("compact dashboard exposes status and both work modes", async ({ page }) => {
+  await page.goto("/#home");
+  const status = page.locator(".dashboard-details");
+  await expect(status.getByText("Active runs")).toBeHidden();
+  await status.locator("summary").press("Enter");
+  await expect(status.getByText("Active runs")).toBeVisible();
+  await page.getByTestId("dashboard-open-assistant").click();
+  await expect(page).toHaveURL(/#assistant$/);
+  await page.goBack();
+  await page.getByTestId("dashboard-open-workstation").click();
+  await expect(page.locator("#objective")).toBeVisible();
+  await page.locator(".chat-workspace").click();
+  await expect(page.locator("#workspacesView")).toBeVisible();
+});
+
 test("dashboard search opens the connection editor even when history search fails", async ({ page }) => {
   await page.route("**/api/search?**", (route) => route.fulfill({ status: 503, json: { ok: false } }));
   await page.goto("/#home");
@@ -72,10 +87,23 @@ for (const [width, height] of [[1366, 768], [768, 900], [390, 844], [320, 640]])
       await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
       await page.keyboard.press("Escape");
     }
+    const options = setup.locator("summary");
+    await expect(setup.getByText("Connect endpoint")).toBeHidden();
+    await options.press("Enter");
+    await expect(setup.getByText("Connect endpoint")).toBeVisible();
+    await options.press("Escape");
+    await expect(options).toBeFocused();
+    await expect(setup.getByText("Connect endpoint")).toBeHidden();
+    await options.click();
     await setup.getByRole("button", { name: "Connect endpoint" }).click();
     const endpoint = page.locator("#model-library-sources input[type=url]");
     await expect(endpoint).toBeFocused();
     await expect(endpoint).toBeInViewport();
+    await page.getByRole("button", { name: "Add existing model" }).click();
+    const filter = page.getByLabel("Filter models by availability");
+    await filter.selectOption("ready");
+    await expect(filter).toHaveValue("ready");
+    await filter.selectOption("all");
     if (width < 800) {
       const search = page.locator(".models-inventory-search");
       const { height } = await search.boundingBox();

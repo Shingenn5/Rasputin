@@ -683,7 +683,6 @@ export function ModelsView({
       <div className="models-page-header models-v3-command-band">
         <div className="models-v3-command-copy">
           <h1>{view === "discover" ? "Model Hub" : "Library"}</h1>
-          <p>{view === "discover" ? "Find the right model, choose an exact variant, and download it." : "Import, configure, and run the models on your workstation."}</p>
         </div>
         {desktopOnly && (
           <div className="models-header-runtime" aria-label="Native runtime status">
@@ -1160,7 +1159,7 @@ export function ModelsView({
               <div className="models-inventory-workbench" style={{ "--models-inspector-width": `${inspectorWidth}px` }}>
                 <section className="models-inventory-main" aria-labelledby="models-inventory-title">
                   <header className="model-library-welcome">
-                    <div><h2>Local models and connections</h2></div>
+                    <h2 id="models-inventory-title">My models</h2>
                     <div className="model-library-add-actions"><UIButton type="button" onClick={() => setActiveTab("library")}><Search size={15} /> Find a model</UIButton><UIButton type="button" variant="outline" onClick={() => setShowModelSources((value) => !value)} aria-expanded={showModelSources} aria-controls="model-library-sources">Add existing model</UIButton></div>
                   </header>
                   {showModelSources && (
@@ -1168,21 +1167,21 @@ export function ModelsView({
                       <LocalModelSources initiallyOpen onImported={loadModels} focusEndpoint={connectOnArrival} onConnectionShown={onConnectionShown} />
                     </div>
                   )}
-                  <div className="model-library-filters" role="group" aria-label="Filter models by availability">
-                    {[
-                      ["all", "All models", installedModels.length],
-                      ["ready", "Ready to use", installedModels.filter((item) => modelOperationalSignal(item).key === "live").length],
-                      ["idle", "Not loaded", installedModels.filter((item) => modelOperationalSignal(item).label === "Not loaded").length],
-                      ["help", "Needs a fix", installedModels.filter((item) => modelOperationalSignal(item).key === "down").length],
-                    ].map(([id, label, count]) => <button type="button" key={id} aria-pressed={libraryStatus === id} onClick={() => setLibraryStatus(id)}><span>{label}</span><strong>{count}</strong></button>)}
-                  </div>
                   <div className="models-inventory-toolbar">
                     <div className="models-inventory-heading">
-                      <h2 id="models-inventory-title">My models</h2>
+                      <label className="models-inventory-category">
+                        <span className="sr-only">Filter models by availability</span>
+                        <select value={libraryStatus} onChange={(event) => setLibraryStatus(event.target.value)}>
+                          <option value="all">All models ({installedModels.length})</option>
+                          <option value="ready">Ready to use ({installedModels.filter((item) => modelOperationalSignal(item).key === "live").length})</option>
+                          <option value="idle">Not loaded ({installedModels.filter((item) => modelOperationalSignal(item).label === "Not loaded").length})</option>
+                          <option value="help">Needs a fix ({installedModels.filter((item) => modelOperationalSignal(item).key === "down").length})</option>
+                        </select>
+                      </label>
                       <label className="models-inventory-category">
                         <span className="sr-only">Model category</span>
                         <select value={installedCategory} onChange={(event) => setInstalledCategory(event.target.value)}>
-                          <option value="all">All</option>
+                          <option value="all">All types</option>
                           <option value="llm">LLMs</option>
                           <option value="embedding">Text Embedding</option>
                         </select>

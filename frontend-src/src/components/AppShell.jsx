@@ -41,7 +41,6 @@ export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarPro
           )}
         </div>
       )}
-      <div className="dash-aurora ras-atmosphere" aria-hidden="true"><i /></div>
       <div
         className="dash-frame relative z-[1] flex h-dvh overflow-hidden text-foreground"
         id="appFrame"
