@@ -100,6 +100,7 @@ for (const [width, height] of [[1366, 768], [768, 900], [390, 844], [320, 640]])
     await expect(endpoint).toBeFocused();
     await expect(endpoint).toBeInViewport();
     await page.getByRole("button", { name: "Add existing model" }).click();
+    await page.locator('[aria-controls="library-filters"]').click();
     const filter = page.getByLabel("Filter models by availability");
     await filter.selectOption("ready");
     await expect(filter).toHaveValue("ready");

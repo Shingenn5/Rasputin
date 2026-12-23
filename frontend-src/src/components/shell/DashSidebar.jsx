@@ -60,6 +60,7 @@ export function DashSidebar({
   motionMode = "full",
   mobileOpen = false,
   mobileTriggerRef,
+  monitor,
   recentSessions = [],
   emptySessionCount = 0,
   deleteSession,
@@ -411,6 +412,7 @@ export function DashSidebar({
         </div>
         </div>
 
+        {monitor}
         <div className="ras-sidebar-settings">
           <button
             type="button"

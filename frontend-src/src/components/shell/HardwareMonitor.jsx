@@ -133,6 +133,7 @@ export function HardwareMonitor({ enabled = false, refreshIntervalMs = 2000, mod
       <button type="button" className="system-status-trigger" data-loading={pendingModels.length > 0} popovertarget={popupId}
         aria-label={pendingModels.length ? `System status: ${pendingModels.length} model(s) loading or stopping` : "System status"} aria-expanded={open} aria-controls={popupId} title="Hardware usage and loaded models" data-testid="system-status-trigger">
         <Gauge size={19} aria-hidden="true" />
+        {!pendingModels.length && <span>System status</span>}
         {pendingModels.length > 0 && <span role="status" className="text-xs">{pendingModels.every((model) => (model.loadStatus || model.load_status)?.status === "stopping" || runtimeStatus(model) === "stopping") ? "Stopping" : "Loading"} {pendingModels.length}</span>}
       </button>
       <div ref={popupRef} id={popupId} popover="auto"

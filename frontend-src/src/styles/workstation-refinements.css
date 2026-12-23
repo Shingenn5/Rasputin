@@ -12,20 +12,9 @@
 #appFrame :is(input, textarea)::placeholder { color: var(--ui-secondary); opacity: 1; }
 #appFrame ::selection { background: var(--dash-accent); color: var(--primary-foreground); }
 .ras-mobile-bar { min-height: 50px; background: var(--dash-panel); color: var(--dash-text); }
-.ras-mobile-bar button { width: 44px; height: 44px; color: inherit; border: none; background: transparent; }
-.ras-mobile-bar button:last-child { margin-left: auto; margin-right: 42px; }
-@media (max-width: 639px) {
-  #mainContent .system-status-trigger {
-    top: 3px;
-    right: 6px;
-    background: var(--dash-panel);
-    border: none;
-    box-shadow: none;
-    border-radius: 8px;
-  }
-  #mainContent .system-status-trigger[data-loading="true"] { width: 44px; }
-  #mainContent .system-status-trigger[data-loading="true"] span { position: absolute; clip-path: inset(50%); }
-}
+.ras-mobile-bar > button { width: 44px; height: 44px; color: inherit; border: none; background: transparent; }
+.ras-mobile-bar > button[aria-label="Search Rasputin"] { margin-left: auto; }
+.ras-mobile-bar > .system-status-trigger { justify-content: center; padding: 0; }
 
 /* Keep the common actions reachable with long project and conversation lists. */
 #rasputin-sidebar {
@@ -152,19 +141,6 @@
 #chatView .chat-workspace:hover { background: var(--dash-panel); }
 #chatView .cc-status-item { border: none; background: transparent; padding: 0; font-size: .8rem; }
 #chatView .event-connection-status:has(.sr-only) { width: 0; min-width: 0; }
-@media (min-width: 640px) {
-  #appFrame[data-current-view="chat"] .system-status-trigger {
-    top: 7px;
-    right: 14px;
-    border: none;
-    border-radius: 8px;
-    box-shadow: none;
-    background: var(--dash-bg);
-    color: var(--ui-secondary);
-  }
-  #appFrame[data-current-view="chat"] .system-status-trigger:hover { background: var(--dash-panel); }
-  #mainContent:has(.system-status-trigger[data-loading="true"]) .cc-header { padding-right: 162px; }
-}
 #chatView .cc-content-area { padding-top: 6px; }
 #chatView .cc-chat-column { container: chat / inline-size; }
 #chatView .chat-launch-readiness {

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   CheckCircle2,
   Download,
@@ -5,11 +6,11 @@ import {
   Settings,
   Square,
 } from "lucide-react";
-import { displayModelName, isManagedModelRunning, labelize, runtimeStatus } from "../../lib/display.js";
+import { displayModelName, isManagedModelRunning, labelize, modelTransition, runtimeStatus } from "../../lib/display.js";
 import { PublisherLogo } from "./PublisherLogo.jsx";
 import { catalogModelId, installedModelFormat } from "./modelPresentation.js";
 import { catalogDownloadFor, downloadJobIdentity, downloadJobState } from "./downloadState.js";
-import { catalogPlacementAssessment } from "./modelPlacement.js";
+import { catalogPlacementAssessment, catalogVramEstimateGb } from "./modelPlacement.js";
 
 export function CatalogPagination({ total, currentPage, pageCount, pageSize, onPageChange, onPageSizeChange, compact = false }) {
   if (!total) return null;
@@ -68,15 +69,28 @@ export function DiscoverInstalledSummary({ models, onManage }) {
   );
 }
 
-export function DiscoverCatalogRow({ item, selected, placementFit, activeDownloads, installedModel, onSelect, onDownload, onDownloadAction, onLoadInstalled, onManageInstalled, onLoadArtifact }) {
+function sortDetail(item, sort) {
+  if (sort === "vram_asc" || sort === "vram_desc") {
+    const gb = catalogVramEstimateGb(item);
+    return gb ? `~${gb.toFixed(1)} GB VRAM` : "VRAM unknown";
+  }
+  if (sort === "lastModified") return item.lastModified?.slice(0, 10);
+  const metric = sort === "likes" ? "likes" : "downloads";
+  return item[metric] != null ? `${item[metric].toLocaleString()} ${metric}` : "";
+}
+
+export function DiscoverCatalogRow({ item, sort, selected, placementFit, activeDownloads, installedModel, onSelect, onDownload, onDownloadAction, onLoadInstalled, onManageInstalled, onLoadArtifact }) {
   const modelId = catalogModelId(item);
   const modelName = String(item?.name || modelId.split("/").pop() || modelId);
+  const [preparing, setPreparing] = useState(false);
   const download = catalogDownloadFor(item, activeDownloads);
   const downloadState = download ? downloadJobState(download) : "";
   const activelyDownloading = Boolean(download && !["completed", "failed", "cancelled"].includes(downloadState));
   const downloadedReceipt = downloadState === "completed";
   const installed = Boolean(installedModel);
   const installedRunning = installed && isManagedModelRunning(installedModel);
+  const transition = modelTransition(installedModel);
+  const detail = sortDetail(item, sort);
   const jobId = downloadJobIdentity(download);
   const placement = placementFit || catalogPlacementAssessment(item, null);
   const fitReady = installed || downloadedReceipt || item?.readyWithinThreeMinutes || item?.loaded || placement.canRunNow;
@@ -92,9 +106,9 @@ export function DiscoverCatalogRow({ item, selected, placementFit, activeDownloa
       aria-controls="discover-model-inspector"
       onClick={onSelect}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
-          onSelect();
+          onSelect(event);
         }
       }}
     >
@@ -102,30 +116,33 @@ export function DiscoverCatalogRow({ item, selected, placementFit, activeDownloa
         <PublisherLogo item={item} size="md" />
         <span>
           <strong>{modelName}</strong>
-          <small title={modelId}>{modelId}</small>
+          <small title={modelId}>{modelId}{detail && ` · ${detail}`}</small>
         </span>
       </div>
       <span className={`models-inventory-fit ${fitReady ? "is-ready" : "is-review"}`} role="cell">
         <i style={{ background: fitReady ? "var(--models-forge-bright)" : "var(--ras-warn)" }} />
-        {fitLabel}
+        {transition ? labelize(transition) : fitLabel}
       </span>
       <div className="studio-installed-actions" role="cell">
         <button
           type="button"
           className={`models-discover-row-action ${activelyDownloading ? "is-stop" : ""}`}
           data-testid="discover-row-download"
-          aria-label={installedRunning ? `Manage loaded model ${modelName}` : installed ? `Load installed model ${modelName}` : activelyDownloading ? `Stop download for ${modelName}` : downloadedReceipt ? `Load downloaded model ${modelName}` : `Download ${modelName}`}
-          disabled={activelyDownloading && !jobId}
-          onClick={(event) => {
+          aria-label={transition ? `${labelize(transition)} ${modelName}` : installedRunning ? `Manage loaded model ${modelName}` : installed ? `Load installed model ${modelName}` : activelyDownloading ? `Stop download for ${modelName}` : downloadedReceipt ? `Load downloaded model ${modelName}` : `Download ${modelName}`}
+          disabled={preparing || Boolean(transition) || (activelyDownloading && !jobId)}
+          onClick={async (event) => {
             event.stopPropagation();
             if (installedRunning) onManageInstalled?.(installedModel);
             else if (installed) onLoadInstalled?.(installedModel);
             else if (activelyDownloading) onDownloadAction?.("cancel", jobId);
             else if (downloadedReceipt) onLoadArtifact?.(download);
-            else onDownload?.();
+            else {
+              setPreparing(true);
+              try { await onDownload?.(); } finally { setPreparing(false); }
+            }
           }}
         >
-          {installedRunning ? <><Settings size={12} /> Manage</> : installed ? <><Play size={12} /> Load</> : activelyDownloading ? <><Square size={12} /> Stop</> : downloadedReceipt ? <><Play size={12} /> Load</> : <><Download size={12} /> Download</>}
+          {transition ? labelize(transition) : preparing ? "Preparing…" : installedRunning ? <><Settings size={12} /> Manage</> : installed ? <><Play size={12} /> Load</> : activelyDownloading ? <><Square size={12} /> Stop</> : downloadedReceipt ? <><Play size={12} /> Load</> : <><Download size={12} /> Download</>}
         </button>
       </div>
     </div>

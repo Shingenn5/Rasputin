@@ -10,6 +10,14 @@ export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarPro
   const refreshIntervalMs = useSettingsStore((state) => state.hardware?.refreshIntervalMs ?? 2000);
   const mobileSidebarTriggerRef = React.useRef(null);
   const mainContentRef = React.useRef(null);
+  const [desktop] = React.useState(() => window.matchMedia("(min-width: 640px)"));
+  const [hasSidebar, setHasSidebar] = React.useState(desktop.matches);
+  React.useEffect(() => {
+    const update = () => setHasSidebar(desktop.matches);
+    desktop.addEventListener("change", update);
+    return () => desktop.removeEventListener("change", update);
+  }, [desktop]);
+  const monitor = <HardwareMonitor enabled={showLiveUsage} refreshIntervalMs={refreshIntervalMs} models={models} />;
   const motionKey = `${sidebarProps?.view || "home"}:${sidebarProps?.settingsSection || ""}`;
 
   React.useEffect(() => {
@@ -46,7 +54,7 @@ export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarPro
         id="appFrame"
         data-current-view={sidebarProps?.view || "home"}
       >
-        <DashSidebar {...sidebarProps} mobileTriggerRef={mobileSidebarTriggerRef} />
+        <DashSidebar {...sidebarProps} mobileTriggerRef={mobileSidebarTriggerRef} monitor={hasSidebar ? monitor : null} />
         <main ref={mainContentRef} className="dash-frame-main min-w-0 flex-1 overflow-y-auto" id="mainContent" tabIndex="-1">
           {/* Sticky top stack: trusted-workspace banner (all breakpoints) + mobile topbar (< sm) share one sticky offset so they don't overlap on scroll */}
           <div className="sticky top-0 z-10 flex flex-col">
@@ -91,9 +99,9 @@ export function AppShell({ children, globalStatus, clearGlobalStatus, sidebarPro
                 onClick={() => window.dispatchEvent(new Event("rasputin:open-command-palette"))}>
                 <Search size={18} aria-hidden="true" />
               </button>
+              {!hasSidebar && monitor}
             </div>
           </div>
-          <HardwareMonitor enabled={showLiveUsage} refreshIntervalMs={refreshIntervalMs} models={models} />
           {children}
         </main>
       </div>

@@ -1,0 +1,134 @@
+/* Keep search, sort and the next action visible before opening details. */
+#modelsView .models-inventory-workbench:not(:has(.model-details-pane)) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+#modelsView .model-details-pane { min-width: 0; }
+#modelsView .model-close-details {
+  display: block;
+  margin-left: auto;
+  min-height: 40px;
+  padding-inline: 12px;
+  color: var(--dash-muted);
+}
+#modelsView :is(.model-find, .models-catalog-search-form) {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+#modelsView :is(.model-find .models-inventory-search, .model-catalog-search) {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 10px;
+  margin: 0;
+  font-size: .95rem;
+}
+#modelsView :is(.model-find, .models-catalog-search-form) button {
+  height: auto;
+  min-height: 44px;
+  border-radius: 9px;
+  padding-inline: 18px;
+  box-shadow: none;
+}
+#modelsView .models-catalog-toolbar {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+#modelsView .model-list-controls, #modelsView .model-ready-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px;
+}
+#modelsView .model-ready-bar {
+  padding: 12px;
+  background: var(--dash-panel);
+  border-radius: 10px;
+}
+#modelsView .model-ready-bar strong { flex: 1; overflow-wrap: anywhere; }
+#modelsView .model-list-controls > select {
+  width: auto;
+  min-height: 38px;
+  padding-block: 4px;
+  font-size: .86rem;
+}
+#modelsView .model-list-controls > button,
+#modelsView .model-list-controls details.models-catalog-advanced > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 6px 10px;
+  min-height: 38px;
+  font-size: .86rem;
+  color: var(--dash-muted);
+  border-radius: 8px;
+}
+#modelsView .model-list-controls > button:last-child { margin-left: auto; }
+#modelsView .model-list-controls :is(button,summary):hover,
+#modelsView .model-close-details:hover { background: var(--dash-panel); color: var(--dash-text); }
+#modelsView .model-list-controls details.models-catalog-advanced {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  width: auto;
+}
+#modelsView .model-list-controls details.models-catalog-advanced[open] { flex-basis: 100%; min-width: 0; }
+#modelsView .model-list-controls summary::after { display: none; }
+#modelsView [data-testid="model-download-folder"] { margin-top: 18px; }
+#modelsView #library-filters:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#modelsView .model-library-card .model-card-details { display: none; }
+#modelsView .model-library-card .model-card-select { min-width: 0; }
+#modelsView .model-library-card .model-card-actions { margin: 0; }
+#modelsView .models-inventory-workbench:not(:has(.model-details-pane)) .model-library-card {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+}
+#modelsView .model-library-card .model-card-status { margin: 0; }
+#modelsView .model-library-card .model-card-reason { display: none; }
+#modelsView .models-discover-row-action { min-height: 40px; color: var(--dash-text); }
+#modelsView :is(.model-card-actions, .models-catalog-search-form) .w2-button.primary {
+  color: white;
+  background: color-mix(in srgb, var(--dash-accent) 80%, black);
+}
+.ras-modal-layer .ras-modal.studio-load-modal {
+  width: min(740px, calc(100vw - 24px));
+  height: auto;
+  max-height: calc(100dvh - 32px);
+}
+.ras-modal.studio-load-modal .studio-load-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--dash-panel);
+}
+@media (max-width: 950px) {
+  #modelsView .models-inventory-workbench:not(:has(.model-details-pane)) .model-library-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #modelsView .model-library-card .model-card-select { grid-column: 1/-1; }
+  #modelsView .model-list-controls > button, #modelsView .model-list-controls > select { min-height: 44px; }
+}
+@media (max-width: 720px) {
+  .ras-modal.studio-load-modal .studio-load-footer > span { display: none; }
+  .ras-modal.studio-load-modal .studio-load-summary > div:nth-child(2) { display: none; }
+  .ras-modal.studio-load-modal .studio-load-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ras-modal.studio-load-modal .studio-load-summary svg { display: none; }
+  .ras-modal.studio-load-modal .studio-load-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #modelsView :is(.model-find, .models-catalog-search-form) { flex-wrap: wrap; }
+  #modelsView :is(.model-find .models-inventory-search, .model-catalog-search) { flex-basis: 100%; width: 100%; }
+  #modelsView :is(.model-find, .models-catalog-search-form) button { flex: 1; }
+  #modelsView .model-list-controls { gap: 4px; }
+  #modelsView .model-list-controls > button { padding-inline: 6px; }
+  #modelsView .models-inventory-workbench:has(.model-details-pane .model-close-details) .models-inventory-main { display: none; }
+}

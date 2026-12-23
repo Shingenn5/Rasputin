@@ -36,11 +36,11 @@ export function InstalledCard({ nativeModels = false, model, allModels, selected
       <div className={`model-card-status is-${operationalSignal.key}`}><span aria-hidden="true" /><strong>{operationalSignal.label}</strong>{chatActive && <small>Selected for chat</small>}</div>
       <p className="model-card-reason">{operationalSignal.detail}</p>
       <div className="model-card-actions">
-        <Button primary disabled={!localCopy && (operationalSignal.action === "wait" || operationalSignal.action === "check" && isRunning && !ready)} onClick={() => {
+        <Button primary={ready || Boolean(localCopy) || operationalSignal.action === "load"} disabled={!localCopy && (operationalSignal.action === "wait" || operationalSignal.action === "check" && isRunning && !ready)} onClick={(event) => {
           if (ready) onUseInChat?.(model);
           else if (localCopy) onConfigureLoad?.(localCopy);
           else if (["load", "configure", "download"].includes(operationalSignal.action)) onConfigureLoad?.(model);
-          else onSelect?.();
+          else onSelect?.(event);
         }} icon={ready || operationalSignal.action === "load" ? <Play size={14} /> : undefined}>{localCopy && !ready ? "Load local copy" : operationalSignal.action === "wait" ? "Loading…" : primary}</Button>
         {isRunning && <Button onClick={() => runAction("stop", "StopModel", "stop")} loading={busy === "stop"} loadingLabel="Stopping…" icon={<Power size={14} />}>Stop</Button>}
         <button type="button" className="model-card-details" onClick={onSelect}>Details & settings</button>

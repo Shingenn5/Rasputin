@@ -24,7 +24,7 @@ export function useModelActions(context) {
     setPage,
     hfSearchInputRef,
     hfSearchDraft,
-    setHfResults,
+    setSearchAttempt,
     setHfError,
     setHfSearchDraft,
     setHfQuery,
@@ -46,6 +46,7 @@ export function useModelActions(context) {
     searchMode,
     setInstalledSearch,
     setInstalledCategory,
+    setLibraryStatus,
     setSelectedInstalledKey,
     setInstalledInspectorTab,
     setLoadingArtifact,
@@ -67,12 +68,12 @@ const handleRefresh = () => executeAction("RefreshRegistry", "system", async () 
     event?.preventDefault?.();
     const query = normalizeHuggingFaceSearchInput(hfSearchDraft);
     if (!query) {
-      setHfResults([]);
       setHfError("Enter a model name, org/model ID, or Hugging Face URL.");
       requestAnimationFrame(() => hfSearchInputRef.current?.focus());
       return;
     }
     setHfSearchDraft(query);
+    setSearchAttempt(value => value + 1);
     setHfQuery(query);
     setHfError("");
     setSearchMode("huggingface");
@@ -173,6 +174,7 @@ const handleRefresh = () => executeAction("RefreshRegistry", "system", async () 
     if (!model?.key) return;
     setInstalledSearch("");
     setInstalledCategory("all");
+    setLibraryStatus("all");
     setSelectedInstalledKey(model.key);
     setInstalledInspectorTab(isManagedModelRunning(model) ? "load" : "info");
     setActiveTab("installed");

@@ -195,7 +195,6 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
         <button className="w2-button" type="button" onClick={() => { setCustomContext(false); setProfile((current) => ({ ...current, contextLength: 4096, batchSize: 256, ubatchSize: 128, cacheTypeK: "q8_0", cacheTypeV: "q8_0" })); }}>Lower memory</button>
         <button className="w2-button" type="button" onClick={() => setProfile((current) => ({ ...current, memoryMode: "cpu_only", gpuLayers: "0", kvOffload: "off" }))}>CPU only</button>
       </div>
-      <p className="model-load-guidance">Adjust runtime settings before loading. Weight precision comes from the GGUF variant; changing it requires a different file. Placement is checked before launch.</p>
       <div className="studio-load-form">
         <Field label="Context length" hint="Larger contexts use more memory. Placement is checked for your selection.">
           <Select label="Context length preset" value={customContext ? "custom" : String(profile.contextLength)} onChange={(event) => {
@@ -217,6 +216,8 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
             <option value="cpu_only">System RAM / CPU only</option>
           </Select>
         </Field>
+      </div>
+      {advanced && <div className="studio-load-form studio-load-form-advanced">
         <LoadPresetField label="GPU offload layers" hint="Auto uses the largest fitting GPU first" value={profile.gpuLayers} onChange={set("gpuLayers")}
           presets={[["auto", "Auto"], [0, "CPU only"], [16, "16"], [32, "32"], [64, "64"]]} min={0} />
         <LoadPresetField label="CPU thread pool" hint="Auto lets llama.cpp choose" value={profile.threads} onChange={set("threads")}
@@ -238,7 +239,7 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
           presets={[["", "Auto"], ["f16", "16-bit"], ["q8_0", "8-bit"], ["q4_0", "4-bit"]]} min={1} />
         <LoadPresetField label="V cache quantization" hint="Lower precision reduces cache memory. Custom accepts f16, q8_0 or q4_0." value={profile.cacheTypeV} onChange={set("cacheTypeV")}
           presets={[["", "Auto"], ["f16", "16-bit"], ["q8_0", "8-bit"], ["q4_0", "4-bit"]]} min={1} />
-      </div>
+      </div>}
 
       <button type="button" className="studio-load-advanced-toggle" aria-expanded={advanced} onClick={() => setAdvanced((value) => !value)}>
         <SlidersHorizontal size={15} /> {advanced ? "Hide advanced settings" : "Show advanced settings"}
@@ -297,7 +298,7 @@ export function ModelLoadDialog({ model, models, hardware, onClose, onLoad }) {
       {runtimeStatus?.state === "install_required" && !loading && (
         <p role="status">First load will detect your NVIDIA driver, download and verify one compatible llama.cpp runtime, then reuse it for later loads.</p>
       )}
-      <p role="status" data-testid="model-warmup-status">{loading ? "Starting background load…" : "Loading continues in the background after this dialog closes. Loading status stays visible in Models and beside System status; cancel in My Models. Large models may take several minutes."}</p>
+      <p role="status" data-testid="model-warmup-status">{loading ? "Starting background load…" : "Loading runs in the background. Track or cancel it in My Models."}</p>
       <footer className="studio-load-footer">
         <label><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Remember settings for this model</label>
         <span />

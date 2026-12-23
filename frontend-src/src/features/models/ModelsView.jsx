@@ -5,8 +5,10 @@ import { ModelDownloadFolder } from "./ModelDownloadFolder.jsx";
 import { useModelActions } from "./useModelActions.js";
 import { usesNativeModels } from "./nativeDeployment.js";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { orderCatalog, orderLibrary } from "./modelOrdering.js";
+import "./modelJourney.css";
 import { Activity, CheckCircle2, Cloud, Cpu, Database, Gauge, HardDrive, KeyRound, Package, PanelLeftClose, PanelLeftOpen, Play, RadioTower, RefreshCw, Search, Settings, SlidersHorizontal } from "lucide-react";
-import { displayModelName, isModelHealthy, isManagedModelRunning, labelize, runtimeStatus } from "../../lib/display.js";
+import { displayModelName, isModelHealthy, isManagedModelRunning, labelize, modelTransition, runtimeStatus } from "../../lib/display.js";
 import { useReliableAction } from "../../lib/actionRegistry.js";
 import { showsGlobalDownloadProgress } from "../../lib/modelDownloadVisibility.js";
 import { api } from "../../api/client.js";
@@ -23,9 +25,9 @@ import { catalogItemPassesFilters } from "./catalogFitFilter.js";
 import { findInstalledCatalogModel } from "./modelEcosystem.js";
 import "../../styles/models-workspace-v3.css";
 import "./modelWorkspace.css";
-import { downloadJobIdentity, downloadJobState, downloadJobsFromPayload } from "./downloadState.js";
+import { artifactModelMatch, catalogDownloadFor, completedArtifactFor, downloadJobIdentity, downloadJobState, downloadJobsFromPayload } from "./downloadState.js";
 import { hardwarePlacementCapacity, normalizeHardwareSnapshot, shouldProbeHardware, systemHardwareSummary } from "./hardwareSnapshot.js";
-import { ADVISOR_REQUEST_TIMEOUT_MS, advisorModelId, advisorProfileFromPayload, advisorProfileSlots, advisorStateForInputs, normalizeAdvisorProfile, selectAdvisorWinner, shortlistAdvisorModels, withAdvisorTimeout } from "./advisorSelection.js";
+import { ADVISOR_REQUEST_TIMEOUT_MS, advisorModelId, advisorProfileFromPayload, advisorProfileSlots, advisorStateForInputs, normalizeAdvisorProfile, normalizeHuggingFaceSearchInput, selectAdvisorWinner, shortlistAdvisorModels, withAdvisorTimeout } from "./advisorSelection.js";
 import { contextWindowFor, installedModelCategory, modelOperationalSignal } from "./modelPresentation.js";
 import { catalogPlacementAssessment, catalogVramEstimateGb } from "./modelPlacement.js";
 import { GuidedRecommendations } from "./ModelAdvisor.jsx";
@@ -77,6 +79,15 @@ export function ModelsView({
 }) {
   const [activeTab, setActiveTab] = useState(() => view === "discover" ? "library" : "installed");
   const [libraryStatus, setLibraryStatus] = useState("all");
+  const [librarySort, setLibrarySort] = useState("name");
+  const [libraryFiltersOpen, setLibraryFiltersOpen] = useState(false);
+  const [recentJobId, setRecentJobId] = useState(null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const detailTrigger = useRef(null);
+  const closeDetails = (clearSelection) => {
+    clearSelection("");
+    requestAnimationFrame(() => detailTrigger.current?.focus());
+  };
   const [showModelSources, setShowModelSources] = useState(false);
   useEffect(() => {
     if (connectOnArrival) {
@@ -123,7 +134,7 @@ export function ModelsView({
 
   /* catalog state */
   const [catalogSearch, setCatalogSearch] = useState("");
-  const [catalogPurpose, setCatalogPurpose] = useState("chat");
+  const [catalogPurpose, setCatalogPurpose] = useState("all");
   const [catalogRuntime, setCatalogRuntime] = useState("all");
   const [catalogFit, setCatalogFit] = useState("all");
   const [searchMode, setSearchMode] = useState(() => view === "discover" ? "browse" : "catalog");
@@ -153,7 +164,7 @@ export function ModelsView({
   // Back to page 1 whenever the visible set changes shape.
   useEffect(() => {
     setPage(1);
-  }, [catalogSearch, catalogPurpose, catalogRuntime, catalogFit, searchMode, hfQuery, pageSize, vramMinGb, vramMaxGb]);
+  }, [catalogSearch, catalogPurpose, catalogRuntime, catalogFit, searchMode, hfQuery, hfSort, pageSize, vramMinGb, vramMaxGb]);
 
   const [downloadRefreshToken, setDownloadRefreshToken] = useState(0);
   const [loadingArtifact, setLoadingArtifact] = useState(null);
@@ -175,7 +186,7 @@ export function ModelsView({
   const inspectorResizeRef = useRef(null);
   const installedSearchInputRef = useRef(null);
   const [loadDialogModel, setLoadDialogModel] = useState(null);
-  const completedRefreshJobs = useRef(new Set());
+  const completedRefreshJobs = useRef(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -223,13 +234,15 @@ export function ModelsView({
     setShowAllModels(true);
     const recoveryQuery = nativeRecoveryQueryRef.current;
     nativeRecoveryQueryRef.current = "";
-    setSearchMode(recoveryQuery ? "huggingface" : "browse");
     if (recoveryQuery) {
       setHfSearchDraft(recoveryQuery);
       setHfQuery(recoveryQuery);
-      requestAnimationFrame(() => hfSearchInputRef.current?.focus());
+      setSearchMode("huggingface");
+      setPage(1);
+    } else if (searchMode === "catalog") {
+      setSearchMode("browse");
     }
-    setPage(1);
+    requestAnimationFrame(() => hfSearchInputRef.current?.focus());
   }, [view, activeTab]);
 
   useEffect(() => {
@@ -248,11 +261,12 @@ export function ModelsView({
         if (disposed) return;
         setDownloadError("");
         setActiveDownloads(jobs);
-        const newlyCompleted = jobs.filter((job) => {
-          const identity = downloadJobIdentity(job);
-          return downloadJobState(job) === "completed" && identity && !completedRefreshJobs.current.has(identity);
-        });
-        newlyCompleted.forEach((job) => completedRefreshJobs.current.add(downloadJobIdentity(job)));
+        const completed = jobs.filter(job => downloadJobState(job) === "completed" && downloadJobIdentity(job));
+        const newlyCompleted = completedRefreshJobs.current
+          ? completed.filter(job => !completedRefreshJobs.current.has(downloadJobIdentity(job)))
+          : [];
+        completedRefreshJobs.current = new Set(completed.map(downloadJobIdentity));
+        if (newlyCompleted.length) setRecentJobId(downloadJobIdentity(newlyCompleted[0]));
         if (newlyCompleted.length && loadModels) {
           try {
             await loadModels();
@@ -293,6 +307,8 @@ export function ModelsView({
     () => activeDownloads.filter((job) => showsGlobalDownloadProgress(downloadJobState(job))),
     [activeDownloads],
   );
+  const recentDownload = activeDownloads.find(job => recentJobId && downloadJobIdentity(job) === recentJobId && downloadJobState(job) === "completed");
+  const recentModel = artifactModelMatch(models, completedArtifactFor(recentDownload));
 
   useEffect(() => {
     if (warsatHardware) {
@@ -354,13 +370,9 @@ export function ModelsView({
   const registeredModels = useMemo(() => (models || []).filter(m => (
     m.key !== "dry-run" && !["mock", "hash-vector"].includes(m.provider)
   )), [models]);
-  const installedModels = useMemo(() => {
-    const rank = (model) => {
-      const signal = modelOperationalSignal(model);
-      return signal.key === "live" ? 0 : signal.label === "Not loaded" ? 1 : signal.key === "down" ? 3 : 2;
-    };
-    return [...registeredModels].sort((left, right) => rank(left) - rank(right));
-  }, [registeredModels]);
+  const installedModels = useMemo(() => orderLibrary(
+    registeredModels, librarySort, model => model.name || displayModelName(model, models)
+  ), [registeredModels, librarySort, models]);
   const discoverInstalledModels = useMemo(() => registeredModels.filter((model) => {
     const path = model.hostModelPath || model.host_model_path || model.modelPath || model.model_path;
     const artifactAvailable = model.artifactAvailable ?? model.artifact_available;
@@ -391,7 +403,7 @@ export function ModelsView({
     });
   }, [installedModels, installedSearch, installedCategory, libraryStatus]);
   const selectedInstalledModel = filteredInstalledModels.find((model) => model.key === selectedInstalledKey)
-    || filteredInstalledModels[0]
+    || (!desktopOnly && filteredInstalledModels[0])
     || null;
   const reachableModels = useMemo(() => registeredModels.filter(m => runtimeStatus(m) === "reachable"), [registeredModels]);
   const runningModels = useMemo(() => registeredModels.filter(isManagedModelRunning), [registeredModels]);
@@ -532,7 +544,7 @@ export function ModelsView({
 
   /* Available-model browsing and exact Hugging Face search share one bounded request path. */
   useEffect(() => {
-    if (!["browse", "huggingface"].includes(searchMode)) return;
+    if (!modelsWorkspaceOpen || activeTab !== "library" || !["browse", "huggingface"].includes(searchMode)) return;
     if (searchMode === "huggingface" && !hfQuery.trim()) {
       setHfResults([]);
       setHfLoading(false);
@@ -545,13 +557,14 @@ export function ModelsView({
     // response can't land after a newer, faster one already resolved.
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), 30000);
+    setHfResults([]);
+    setHfLoading(true);
+    setHfError("");
     const t = setTimeout(async () => {
-      setHfLoading(true);
-      setHfError("");
       try {
         // Fetch enough results to fill several pages at the chosen size.
         const hasVramRange = vramMinGb !== "" || vramMaxGb !== "";
-        const hfLimit = String(hasVramRange ? 500 : Math.min(500, Math.max(100, pageSize * 5)));
+        const hfLimit = String(hasVramRange ? 500 : 200);
         const p = new URLSearchParams({ q: searchMode === "browse" ? "" : hfQuery, sort: hfSort, limit: hfLimit, fit: "true" });
         if (vramMinGb !== "") p.set("min_vram_gb", vramMinGb);
         if (vramMaxGb !== "") p.set("max_vram_gb", vramMaxGb);
@@ -584,11 +597,11 @@ export function ModelsView({
       clearTimeout(abortTimer);
       controller.abort("superseded");
     };
-  }, [hfQuery, hfSort, catalogPurpose, searchMode, pageSize, vramMinGb, vramMaxGb]);
+  }, [modelsWorkspaceOpen, activeTab, hfQuery, hfSort, catalogPurpose, searchMode, searchAttempt, vramMinGb, vramMaxGb]);
 
   const displayItems = useMemo(() => {
     const list = searchMode === "catalog" ? filteredCatalog : hfResults;
-    return list.filter((item) => catalogItemPassesFilters(item, {
+    const matches = list.filter((item) => catalogItemPassesFilters(item, {
       catalogFit,
       vramMinGb,
       vramMaxGb,
@@ -596,7 +609,8 @@ export function ModelsView({
       estimateVramGb: catalogVramEstimateGb,
       assessPlacement: catalogPlacementAssessment,
     }));
-  }, [searchMode, hfResults, filteredCatalog, catalogFit, effectiveHardware, vramMinGb, vramMaxGb]);
+    return searchMode === "catalog" ? matches : orderCatalog(matches, hfSort, searchMode === "browse" ? "" : hfQuery);
+  }, [searchMode, hfResults, hfQuery, hfSort, filteredCatalog, catalogFit, effectiveHardware, vramMinGb, vramMaxGb]);
 
   const pageCount = Math.max(1, Math.ceil(displayItems.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -605,12 +619,27 @@ export function ModelsView({
     [displayItems, currentPage, pageSize]
   );
 
-  const selectedCatalogItem = pagedItems.find((item) => (item.id || item.modelId) === selectedCatalogId) || pagedItems[0] || null;
+  const selectedCatalogItem = pagedItems.find((item) => (item.id || item.modelId) === selectedCatalogId) || null;
   useEffect(() => {
-    if (selectedCatalogItem && selectedCatalogId !== (selectedCatalogItem.id || selectedCatalogItem.modelId)) {
-      setSelectedCatalogId(selectedCatalogItem.id || selectedCatalogItem.modelId);
+    if (!selectedCatalogItem) setSelectedCatalogId("");
+  }, [selectedCatalogItem]);
+  useEffect(() => {
+    if (selectedCatalogId || (desktopOnly && selectedInstalledKey)) {
+      document.querySelector("#modelsView .model-close-details")?.focus();
     }
-  }, [selectedCatalogItem, selectedCatalogId]);
+  }, [selectedCatalogId, selectedInstalledKey, activeTab, desktopOnly]);
+
+  const findInHub = (event) => {
+    event.preventDefault();
+    nativeRecoveryQueryRef.current = normalizeHuggingFaceSearchInput(installedSearch);
+    setInstalledSearch("");
+    if (hfSort === "downloads" && !nativeRecoveryQueryRef.current) setHfSort("popular");
+    setHfQuery("");
+    setHfSearchDraft("");
+    setSearchMode("browse");
+    setActiveTab("library");
+    go?.("discover");
+  };
 
   /* reliable actions */
   const {
@@ -639,7 +668,7 @@ export function ModelsView({
     setPage,
     hfSearchInputRef,
     hfSearchDraft,
-    setHfResults,
+    setSearchAttempt,
     setHfError,
     setHfSearchDraft,
     setHfQuery,
@@ -661,6 +690,7 @@ export function ModelsView({
     searchMode,
     setInstalledSearch,
     setInstalledCategory,
+    setLibraryStatus,
     setSelectedInstalledKey,
     setInstalledInspectorTab,
     setLoadingArtifact,
@@ -750,11 +780,6 @@ export function ModelsView({
           );
         })}
         <div className="flex-1" />
-        {uiState.status !== "idle" && (
-          <Badge className="models-rail-status" role="status" title={uiState.message} variant={uiState.status === "failed" ? "down" : uiState.status === "success" ? "up" : "muted"}>
-            {uiState.message}
-          </Badge>
-        )}
 
         </div>
         {desktopOnly && (
@@ -778,7 +803,36 @@ export function ModelsView({
       <div className={`${desktopOnly ? "models-page-content" : "w2-main-grid"} models-v3-content`}>
         <div className="w2-column">
           <ModelLoadingStatus models={models} />
-          {modelsWorkspaceOpen && ["library", "installed"].includes(activeTab) && <ModelDownloadFolder />}
+          {["failed", "info"].includes(uiState.status) && (
+            <div className="model-ready-bar" role={uiState.status === "failed" ? "alert" : "status"}>
+              <strong>{uiState.message}</strong>
+              <button type="button" onClick={() => setUiState({ status: "idle", message: "" })}>Dismiss</button>
+            </div>
+          )}
+          {modelsWorkspaceOpen && ["library", "installed"].includes(activeTab) && <>
+              {downloadError && (
+                <div role="alert" style={{ fontSize: "0.8125rem", color: "var(--ras-danger)", backgroundColor: "color-mix(in srgb, var(--ras-danger) 10%, var(--cc-surface))", border: "1px solid var(--ras-danger)", borderRadius: "6px", padding: "8px 12px" }} data-testid="model-download-error">
+                  {downloadError}
+                </div>
+              )}
+              {/* Active downloads only. Completed and cancelled receipts remain out of this rail. */}
+              {downloadProgressJobs.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "8px" }} data-testid="model-download-progress-rail">
+                  {downloadProgressJobs.map((dl) => <ModelDownloadProgress key={downloadJobIdentity(dl) || dl.modelId || dl.repository} download={dl} onDownloadAction={onDownloadAction} onLoadArtifact={downloadJobState(dl) === "completed" ? loadCompletedArtifact : undefined} loadingArtifact={loadingArtifact === downloadJobIdentity(dl)} />)}
+                </div>
+              )}
+              {recentDownload && !modelTransition(recentModel) && (
+                <div className="model-ready-bar" role="status">
+                  <strong>{recentModel?.name || recentDownload.modelId || recentDownload.repository || "Model"} · {isModelHealthy(recentModel) ? "Ready" : "Downloaded"}</strong>
+                  {isModelHealthy(recentModel) ? (
+                    <UIButton onClick={() => { setSelectedModel?.(recentModel.key); go?.("chat"); }}>Use in chat</UIButton>
+                  ) : (
+                    <UIButton disabled={loadingArtifact === recentJobId} onClick={() => loadCompletedArtifact(recentDownload)}>Load model</UIButton>
+                  )}
+                  <button type="button" onClick={() => setRecentJobId(null)}>Dismiss</button>
+                </div>
+              )}
+          </>}
 
           {/* ═══ LIBRARY TAB ═══ */}
           {activeTab === "library" && (
@@ -808,16 +862,11 @@ export function ModelsView({
                     </UIButton>
                   </div>
               <div className="models-catalog-toolbar">
-              <div className="models-source-switcher">
+              {!desktopOnly && <div className="models-source-switcher">
                 {!desktopOnly && <button className={`w2-button ${searchMode === "catalog" ? "primary" : ""}`} type="button" onClick={() => setSearchMode("catalog")}>
                   <HardDrive size={14} /> Local Catalog
                 </button>}
-                <button className={`w2-button ${searchMode === "browse" ? "primary" : ""}`} data-testid="discover-browse-models" type="button" onClick={() => { setHfQuery(""); setHfSearchDraft(""); setHfError(""); setSearchMode("browse"); }}>
-                  <Cloud size={14} /> Browse Catalog
-                </button>
-                <button className={`w2-button ${searchMode === "huggingface" ? "primary" : ""}`} data-testid="discover-search-models" type="button" onClick={openSpecificHuggingFaceModel}>
-                  <Search size={14} /> Search Models
-                </button>
+                <button className="w2-button" type="button" onClick={openSpecificHuggingFaceModel}>Hugging Face</button>
                 <div style={{ flex: 1 }} />
                 {searchMode === "catalog" && (
                   <>
@@ -826,12 +875,18 @@ export function ModelsView({
                     </Button>
                   </>
                 )}
-              </div>
-
-              {/* Search + filters */}
-              <div className="model-catalog-filters" style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                {searchMode !== "browse" && <Search size={16} color="var(--cc-muted)" />}
-                {searchMode === "huggingface" ? (
+              </div>}
+              <div className="model-catalog-filters">
+                {searchMode === "catalog" && !desktopOnly ? (
+                  <input
+                    className="w2-input model-catalog-search"
+                    style={{ minWidth: "240px", flex: "1 1 320px" }}
+                    aria-label="Search models"
+                    value={catalogSearch}
+                    onChange={(event) => setCatalogSearch(event.target.value)}
+                    placeholder="Filter locally cached models by name…"
+                  />
+                ) : (
                   <form className="models-catalog-search-form" role="search" onSubmit={submitHfSearch}>
                     <input
                       ref={hfSearchInputRef}
@@ -845,44 +900,34 @@ export function ModelsView({
                     <button className="w2-button primary" type="submit" data-testid="model-specific-hf-submit">
                       <Search size={14} /> Search
                     </button>
+                    {searchMode === "huggingface" && (
+                      <button className="w2-button" data-testid="discover-browse-models" type="button" onClick={() => { setHfQuery(""); setHfSearchDraft(""); setHfError(""); if (hfSort === "downloads") setHfSort("popular"); setSearchMode("browse"); }}>Clear</button>
+                    )}
                   </form>
-                ) : searchMode !== "browse" ? (
-                  <input
-                    className="w2-input model-catalog-search"
-                    style={{ minWidth: "240px", flex: "1 1 320px" }}
-                    aria-label="Search models"
-                    value={catalogSearch}
-                    onChange={(event) => setCatalogSearch(event.target.value)}
-                    placeholder="Filter locally cached models by name…"
-                  />
-                ) : null}
-                {searchMode === "huggingface" && (
-                  <span className="w-full text-xs text-muted-foreground" data-testid="model-specific-hf-help">
-                    Enter a model name, exact org/model ID, or Hugging Face URL, then press Enter or Search. Exact matches appear first.
-                  </span>
                 )}
+                <span className="sr-only" data-testid="model-specific-hf-help">Enter a name or Hugging Face URL, then press Enter or Search.</span>
               </div>
 
+              <div className="model-list-controls">
+                {searchMode !== "catalog" && (
+                  <select className="w2-input" aria-label="Sort Model Hub" value={hfSort} onChange={e => setHfSort(e.target.value)}>
+                    <option value="popular">{searchMode === "browse" ? "Most downloaded" : "Best match"}</option>
+                    {searchMode !== "browse" && <option value="downloads">Most downloaded</option>}
+                    <option value="likes">Most liked</option>
+                    <option value="lastModified">Recently updated</option>
+                    <option value="vram_asc">Lowest VRAM</option>
+                    <option value="vram_desc">Highest VRAM</option>
+                  </select>
+                )}
               <details className="models-catalog-advanced">
-                <summary>
-                  <span><SlidersHorizontal size={15} /> Filters</span>
-                  <small>{[catalogPurpose !== "all", catalogRuntime !== "all", catalogFit !== "all", hfSort !== "popular", vramMinGb !== "", vramMaxGb !== ""].filter(Boolean).length || "None"} active</small>
-                </summary>
+                <summary><SlidersHorizontal size={15} /> Filters {[
+                  catalogPurpose !== "all", catalogFit !== "all", vramMinGb !== "", vramMaxGb !== "",
+                ].filter(Boolean).length || ""}</summary>
                 <div className="models-catalog-secondary-filters">
                   <label><span>Type</span><select className="w2-input" value={catalogPurpose} onChange={e => setCatalogPurpose(e.target.value)}>
                     <option value="all">All types</option>
                     {catalogCategories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                   </select></label>
-                  {searchMode !== "catalog" && (
-                    <label><span>Sort</span><select className="w2-input" value={hfSort} onChange={e => setHfSort(e.target.value)}>
-                      <option value="popular">Most popular</option>
-                      <option value="downloads">Most downloaded</option>
-                      <option value="likes">Most liked</option>
-                      <option value="trending">Trending</option>
-                      <option value="lastModified">Recent</option>
-                      <option value="vram_desc">VRAM: largest first</option>
-                    </select></label>
-                  )}
                   {searchMode === "catalog" && !desktopOnly && (
                     <label><span>Runtime</span><select className="w2-input" value={catalogRuntime} onChange={e => setCatalogRuntime(e.target.value)}>
                       <option value="deployable">Deployable</option>
@@ -895,7 +940,6 @@ export function ModelsView({
                     <option value="fits">Fits safely</option>
                   </select></label>
                 </div>
-              </details>
 
               <details className="model-hardware-filters">
                 <summary>
@@ -951,7 +995,6 @@ export function ModelsView({
                   onClick={() => {
                     setVramMinGb(totalVramGb >= 24 ? "16" : "");
                     setVramMaxGb(String(Math.max(1, Math.floor((gpuCapacity.largestSingleGpuGb || totalVramGb) - 2))));
-                    setHfSort("vram_desc");
                   }}
                 >
                   Use Largest GPU
@@ -963,14 +1006,16 @@ export function ModelsView({
                 )}
                 </div>
               </details>
+              {discoverInstalledModels.length > 0 && (
+                <DiscoverInstalledSummary models={discoverInstalledModels} onManage={manageInstalledModel} />
+              )}
+                <ModelDownloadFolder />
+              </details>
               </div>
-
-              {/* Status line */}
+              </div>
               <div className="models-catalog-summary" data-testid="discover-catalog-summary">
                 <strong>{searchMode === "browse" ? "Available Models" : searchMode === "huggingface" ? "Search Results" : "Local Models"}</strong>
-                <span>{searchMode === "catalog"
-                  ? `${displayItems.length} local model${displayItems.length === 1 ? "" : "s"}`
-                  : hfLoading ? "Loading available models…" : `${displayItems.length} model${displayItems.length === 1 ? "" : "s"} with hardware-fit information`}</span>
+                <span>{hfLoading ? "Searching…" : displayItems.length}</span>
               </div>
 
               {searchMode !== "catalog" && hfError && (
@@ -979,22 +1024,6 @@ export function ModelsView({
                 </div>
               )}
 
-              {downloadError && (
-                <div role="alert" style={{ fontSize: "0.8125rem", color: "var(--ras-danger)", backgroundColor: "color-mix(in srgb, var(--ras-danger) 10%, var(--cc-surface))", border: "1px solid var(--ras-danger)", borderRadius: "6px", padding: "8px 12px" }} data-testid="model-download-error">
-                  {downloadError}
-                </div>
-              )}
-
-              {discoverInstalledModels.length > 0 && (
-                <DiscoverInstalledSummary models={discoverInstalledModels} onManage={manageInstalledModel} />
-              )}
-
-              {/* Active downloads only. Completed and cancelled receipts remain out of this rail. */}
-              {downloadProgressJobs.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "8px" }} data-testid="model-download-progress-rail">
-                  {downloadProgressJobs.map((dl) => <ModelDownloadProgress key={downloadJobIdentity(dl) || dl.modelId || dl.repository} download={dl} onDownloadAction={onDownloadAction} onLoadArtifact={downloadJobState(dl) === "completed" ? loadCompletedArtifact : undefined} loadingArtifact={loadingArtifact === downloadJobIdentity(dl)} />)}
-                </div>
-              )}
 
               {/* Model catalog */}
               <div className="models-v3-catalog-stage" data-testid="discover-model-catalog">
@@ -1020,20 +1049,24 @@ export function ModelsView({
                         </div>
                         {pagedItems.map((item) => {
                           const itemId = item.id || item.modelId;
-                          const installedModel = findInstalledCatalogModel(item, registeredModels);
+                          const receipt = catalogDownloadFor(item, activeDownloads);
+                          const installedModel = artifactModelMatch(registeredModels, completedArtifactFor(receipt))
+                            || findInstalledCatalogModel(item, registeredModels);
                           return (
                             <DiscoverCatalogRow
                               key={itemId}
                               item={item}
+                              sort={hfSort}
                               selected={selectedCatalogItem === item}
                               placementFit={catalogPlacementAssessment(item, effectiveHardware)}
                               activeDownloads={activeDownloads}
                               installedModel={installedModel}
-                              onSelect={() => setSelectedCatalogId(itemId)}
-                              onDownload={() => {
+                              onSelect={(event) => {
+                                detailTrigger.current = event.currentTarget;
+                                setDiscoverInspectorTab("info");
                                 setSelectedCatalogId(itemId);
-                                downloadCatalogItem(item);
                               }}
+                              onDownload={() => downloadCatalogItem(item)}
                               onDownloadAction={onDownloadAction}
                               onLoadInstalled={configureNativeLoad}
                               onManageInstalled={manageInstalledModel}
@@ -1059,6 +1092,7 @@ export function ModelsView({
                       />
                     </section>
 
+                    {selectedCatalogItem && <>
                     <button
                       type="button"
                       className="models-inspector-resizer"
@@ -1072,6 +1106,8 @@ export function ModelsView({
                       onPointerDown={startInspectorResize}
                       onKeyDown={handleInspectorResizeKeyDown}
                     />
+                    <div className="model-details-pane">
+                    <button className="model-close-details" type="button" onClick={() => closeDetails(setSelectedCatalogId)}>Close details</button>
                     <DiscoverModelInspector
                       key={selectedCatalogItem?.id || selectedCatalogItem?.modelId || "empty"}
                       item={selectedCatalogItem}
@@ -1093,6 +1129,8 @@ export function ModelsView({
                       onLoadInstalled={configureNativeLoad}
                       onManageInstalled={manageInstalledModel}
                     />
+                    </div>
+                    </>}
                   </div>
                 )}
                 {!desktopOnly && (
@@ -1158,16 +1196,35 @@ export function ModelsView({
             <div id="models-panel-installed" role="tabpanel" aria-labelledby="models-tab-installed" className="w2-section models-v3-panel studio-installed-panel" style={{ flex: 1 }}>
               <div className="models-inventory-workbench" style={{ "--models-inspector-width": `${inspectorWidth}px` }}>
                 <section className="models-inventory-main" aria-labelledby="models-inventory-title">
-                  <header className="model-library-welcome">
-                    <h2 id="models-inventory-title">My models</h2>
-                    <div className="model-library-add-actions"><UIButton type="button" onClick={() => setActiveTab("library")}><Search size={15} /> Find a model</UIButton><UIButton type="button" variant="outline" onClick={() => setShowModelSources((value) => !value)} aria-expanded={showModelSources} aria-controls="model-library-sources">Add existing model</UIButton></div>
-                  </header>
-                  {showModelSources && (
-                    <div id="model-library-sources">
-                      <LocalModelSources initiallyOpen onImported={loadModels} focusEndpoint={connectOnArrival} onConnectionShown={onConnectionShown} />
-                    </div>
-                  )}
-                  <div className="models-inventory-toolbar">
+                  <h2 className="sr-only" id="models-inventory-title">My models</h2>
+                  <form className="model-find" role="search" onSubmit={findInHub}>
+                    <label className="models-inventory-search">
+                      <Search size={15} aria-hidden="true" />
+                      <span className="sr-only">Filter installed models</span>
+                      <input
+                        ref={installedSearchInputRef}
+                        type="search"
+                        value={installedSearch}
+                        onChange={(event) => setInstalledSearch(event.target.value)}
+                        placeholder="Model name or Hugging Face URL…"
+                        aria-label="Filter installed models"
+                      />
+                    </label>
+                    <UIButton type="submit" data-testid="discover-search-models"><Search size={16} /> Search Model Hub</UIButton>
+                  </form>
+                  <div className="model-list-controls">
+                    <select className="w2-input" aria-label="Sort your models" value={librarySort} onChange={e => setLibrarySort(e.target.value)}>
+                      <option value="name">Name A–Z</option>
+                      <option value="ready">Ready first</option>
+                      <option value="small">Smallest first</option>
+                      <option value="large">Largest first</option>
+                    </select>
+                    <button type="button" aria-expanded={libraryFiltersOpen} aria-controls="library-filters" onClick={() => setLibraryFiltersOpen(value => !value)}>
+                      <SlidersHorizontal size={15} /> Filters {[libraryStatus !== "all", installedCategory !== "all"].filter(Boolean).length || ""}
+                    </button>
+                    <button type="button" onClick={() => setShowModelSources(value => !value)} aria-expanded={showModelSources} aria-controls="model-library-sources">Add existing model</button>
+                  </div>
+                  <div id="library-filters" hidden={!libraryFiltersOpen}>
                     <div className="models-inventory-heading">
                       <label className="models-inventory-category">
                         <span className="sr-only">Filter models by availability</span>
@@ -1187,23 +1244,16 @@ export function ModelsView({
                         </select>
                       </label>
                     </div>
-                    <label className="models-inventory-search">
-                      <Search size={15} aria-hidden="true" />
-                      <span className="sr-only">Filter installed models</span>
-                      <input
-                        ref={installedSearchInputRef}
-                        type="search"
-                        value={installedSearch}
-                        onChange={(event) => setInstalledSearch(event.target.value)}
-                        placeholder="Filter models… (Ctrl + F)"
-                        aria-label="Filter installed models"
-                      />
-                    </label>
                     <div className="models-inventory-tools">
                       <button className="w2-button" type="button" onClick={handleScanGguf}><HardDrive size={14} /> Find local files</button>
                       <button className="w2-button" type="button" onClick={handleRefresh}><RefreshCw size={14} /> Refresh</button>
                     </div>
                   </div>
+                  {showModelSources && (
+                    <div id="model-library-sources">
+                      <LocalModelSources initiallyOpen onImported={loadModels} focusEndpoint={connectOnArrival} onConnectionShown={onConnectionShown} />
+                    </div>
+                  )}
 
                   <div className="studio-installed-list models-inventory-table" data-testid="studio-installed-list" role="list" aria-label="Your models">
                     {filteredInstalledModels.map(model => (
@@ -1213,10 +1263,10 @@ export function ModelsView({
                         allModels={models}
                         selected={selectedInstalledModel?.key === model.key}
                         chatActive={selectedModel === model.key}
-                        onSelect={() => {
+                        onSelect={(event) => {
+                          detailTrigger.current = event.currentTarget;
                           setSelectedInstalledKey(model.key);
                           setInstalledInspectorTab("info");
-                          if (window.matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => document.getElementById("installed-model-inspector")?.scrollIntoView({ block: "start" }));
                         }}
                         onUseInChat={(item) => { setSelectedModel?.(item.key); go?.("chat"); }}
                         runModelAction={runModelAction}
@@ -1234,17 +1284,15 @@ export function ModelsView({
 
                   {!filteredInstalledModels.length && (
                     <div className="models-inventory-empty">
-                      <h3>{installedModels.length ? "No models in this view" : "Your first model starts here"}</h3>
-                      <p>{installedModels.length ? "Try a different filter or search term." : "Find a model to download, or add one you already have."}</p>
-                      {installedModels.length ? <button type="button" className="w2-button" onClick={() => { setLibraryStatus("all"); setInstalledCategory("all"); setInstalledSearch(""); }}>Clear filters</button> : <button type="button" className="w2-button primary" onClick={() => setActiveTab("library")}>Find a model</button>}
+                      <h3>{installedModels.length ? "No matching models" : "No models yet"}</h3>
+                      <p>Search Model Hub above to download a model, or add one from this PC.</p>
+                      {installedModels.length > 0 && <button type="button" className="w2-button" onClick={() => { setLibraryStatus("all"); setInstalledCategory("all"); setInstalledSearch(""); }}>Clear filters</button>}
                     </div>
                   )}
-                  <footer className="models-inventory-footer">
-                    <span>{filteredInstalledModels.length} of {installedModels.length} models</span>
-                    <span>{reachableModels.length} reachable · {runningModels.length} loaded</span>
-                  </footer>
+                  <ModelDownloadFolder />
                 </section>
 
+                {(!desktopOnly || selectedInstalledModel) && <>
                 <button
                   type="button"
                   className="models-inspector-resizer"
@@ -1258,6 +1306,8 @@ export function ModelsView({
                   onPointerDown={startInspectorResize}
                   onKeyDown={handleInspectorResizeKeyDown}
                 />
+                <div className="model-details-pane">
+                {desktopOnly && <button type="button" className="model-close-details" onClick={() => closeDetails(setSelectedInstalledKey)}>Close details</button>}
                 <InstalledModelInspector
                   model={selectedInstalledModel}
                   chatActive={selectedModel === selectedInstalledModel?.key}
@@ -1276,6 +1326,8 @@ export function ModelsView({
                   onSaved={loadModels}
                   onFindModels={() => setActiveTab("library")}
                 />
+                </div>
+                </>}
               </div>
             </div>
           )}

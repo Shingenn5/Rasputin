@@ -19,7 +19,10 @@ export function useModelRegistryActions(context) {
       if (result?.ok === false) {
         throw new Error(result.error?.message || result.error || result.message || "Model action failed.");
       }
-      setGlobalStatus(result.message || (action === "repair" && result.repaired ? "Model repaired." : `${action} finished.`));
+      // The loading indicator owns background starts until the runtime reports ready.
+      if (action !== "start" || result.status !== "starting") {
+        setGlobalStatus(result.message || (action === "repair" && result.repaired ? "Model repaired." : `${action} finished.`));
+      }
       await loadModels();
       return result;
     } catch (error) {

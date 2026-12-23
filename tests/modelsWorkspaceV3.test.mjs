@@ -140,7 +140,7 @@ test("completed downloads leave the progress rail and Discover links to durable 
 test("Discover downloads start directly and expose Stop in the same controls", () => {
   assert.match(models, /function preferredDownloadVariant/);
   assert.match(models, /const downloadCatalogItem = async \(item\)/);
-  assert.match(models, /onDownload=\{\(\) => \{/);
+  assert.match(models, /onDownload=\{\(\) => downloadCatalogItem\(item\)\}/);
   assert.match(models, /if \(activelyDownloading\) onDownloadAction\?\.\("cancel", jobId\)/);
   assert.match(models, /<Square size=\{12\} \/> Stop/);
   assert.match(models, /aria-label=\{"Stop download for " \+ modelLabel\}/);
