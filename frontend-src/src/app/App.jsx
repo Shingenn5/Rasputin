@@ -38,7 +38,7 @@ import {
   settingsItems,
   themeOptions,
 } from "../lib/constants.js";
-import { displayModelName, displayWorkspaceName, isModelHealthy, isModelRouteable, isUserFacingModel } from "../lib/display.js";
+import { displayModelName, displayWorkspaceName, isModelHealthy, isModelRouteable, isUserFacingModel, modelTransition } from "../lib/display.js";
 
 import { loadSettings } from "../features/settings/settingsActions.js";
 
@@ -280,21 +280,15 @@ export function App() {
     }
   }, [models, selectedModel]);
 
-  // Keep the selection valid: never the dry-run model while testing mode is
-  // off, and never a key that doesn't resolve to a registered, visible model.
-  // A null selection is left alone -- that's the intentional "no model
-  // selected" state, not a stale key to recover from. And recovery only ever
-  // lands on a model that's actually running; otherwise it clears to null
-  // rather than silently pretending some inactive model is selected.
+  // A user-requested load owns the selection until it finishes. A failed
+  // load must never silently redirect a draft to a different model.
   useEffect(() => {
     if (!models.length || selectedModel === null) return;
     const current = models.find((model) => model.key === selectedModel);
-    const isActive = (model) => (
-      isUserFacingModel(model, testingMode) && isModelRouteable(model)
-    );
-    if (current && isActive(current)) return;
-    const fallback = models.find((model) => model.role === "main" && isActive(model)) || models.find(isActive);
-    setSelectedModel(fallback ? fallback.key : null);
+    const nativeLoad = current?.runtime === "native-llamacpp" &&
+      (modelTransition(current) || current.lastLoadFailure || current.last_load_failure);
+    if (isUserFacingModel(current, testingMode) && (nativeLoad || isModelRouteable(current))) return;
+    setSelectedModel(null);
   }, [testingMode, selectedModel, models]);
 
   const activeWorkspaceName = workspace.activeName || displayWorkspaceName(workspace.activePath);
@@ -350,7 +344,7 @@ export function App() {
     queryFn: fetchModels,
     enabled: authenticated,
     refetchInterval: (query) => (query.state.data || []).some((model) =>
-      model.loadStatus || model.load_status || ["starting", "stopping"].includes(model.runtimeStatus || model.runtime_status),
+      model.loadStatus || model.load_status || modelTransition(model),
     ) ? 2000 : false,
   });
   const tasksQuery = useQuery({
@@ -1366,7 +1360,6 @@ export function App() {
         contextCapsules={approvedContextCapsules}
         selectedContextCapsuleId={selectedTaskContextCapsuleId}
         setSelectedContextCapsuleId={setSelectedTaskContextCapsuleId}
-        hasHealthyRouteableChatModel={hasHealthyRouteableChatModel}
         onOpenModels={() => go("models")}
         onConnectLocalEndpoint={() => go("models", undefined, { connect: true })}
         onEnableTestingMode={() => {

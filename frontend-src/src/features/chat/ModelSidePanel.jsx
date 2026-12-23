@@ -1,34 +1,46 @@
 import { useId, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 
-import { displayModelName, displayModelSecondary, runtimeStatus } from "../../lib/display.js";
-
 import { Modal } from "../../components/Modal.jsx";
+import { filterChatModels } from "./chatModelChoices.js";
 
-export function ModelSidePanel({ panelRef, models, visibleModels, selectedModel, setSelectedModel, close, onOpenModels, onLoadModel, returnFocusRef }) {
+const actions = { ready: "Ready", loading: "Loading…", stopping: "Stopping…", downloaded: "Load model", unchecked: "Untested" };
+
+export function ModelSidePanel({ panelRef, choices, selectedModel, setSelectedModel, close, onOpenModels, onDiscover, onLoadModel, returnFocusRef }) {
   const [query, setQuery] = useState("");
   const filterId = useId();
   const searchRef = useRef(null);
-  const choices = [...visibleModels, ...(models || []).filter((model) =>
-    model.runtime === "native-llamacpp" && model.enabled !== false && model.role !== "embeddings"
-    && (model.artifactAvailable ?? model.artifact_available) === true
-    && !visibleModels.some((visible) => visible.key === model.key),
-  )];
-  const items = choices.filter((model) => {
-    const text = [displayModelName(model, models), displayModelSecondary(model, models), model.key, model.model].join(" ").toLowerCase();
-    return text.includes(query.trim().toLowerCase());
-  });
+  const items = filterChatModels(choices, query);
+  const listRef = useRef(null);
+
+  function handleNavigation(event) {
+    if (event.nativeEvent.isComposing) return;
+    const fromSearch = event.target === searchRef.current;
+    const rows = Array.from(listRef.current.querySelectorAll("button:enabled"));
+    if (fromSearch && event.key === "Enter" && items.length === 1 && rows.length === 1) {
+      event.preventDefault();
+      rows[0].click();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp"].includes(event.key) || !rows.length) return;
+    const index = rows.indexOf(event.target);
+    if (index === -1 && !fromSearch) return;
+    event.preventDefault();
+    if (event.key === "ArrowDown") rows[Math.min(index + 1, rows.length - 1)].focus();
+    else if (fromSearch) rows.at(-1).focus();
+    else (rows[index - 1] || searchRef.current).focus();
+  }
   return (
     <Modal open onClose={close} title="Select a model to load" size="lg" className="studio-model-picker ras-studio-overlay" initialFocusRef={searchRef} returnFocusRef={returnFocusRef}>
-      <div ref={panelRef} data-testid="model-side-panel">
+      <div ref={panelRef} data-testid="model-side-panel" onKeyDown={handleNavigation}>
         <div className="studio-model-picker-search">
           <label htmlFor={filterId} className="sr-only">Filter available models</label>
           <Search size={16} aria-hidden="true" />
-          <input ref={searchRef} id={filterId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by model, provider, or role..." />
+          <input ref={searchRef} id={filterId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, source or role" />
           {query && <button type="button" className="studio-model-filter-clear" aria-label="Clear model filter" onClick={() => { setQuery(""); searchRef.current?.focus(); }}><X size={15} aria-hidden="true" /></button>}
         </div>
-        <div className="studio-model-picker-head"><strong>Your models</strong><span role="status">{items.length} available{query ? ` of ${choices.length}` : ""}</span></div>
-        <div className="studio-model-picker-list">
+        <div className="studio-model-picker-head"><strong>Your models</strong><span role="status">{items.filter(item => item.state === "ready").length} ready · {items.length} shown</span></div>
+        <div ref={listRef} className="studio-model-picker-list">
           {!items.length && (
             <p className="model-panel-empty" role="status">
               {choices.length
@@ -36,12 +48,8 @@ export function ModelSidePanel({ panelRef, models, visibleModels, selectedModel,
                 : "No chat models are ready or downloaded yet."}
             </p>
           )}
-          {items.map((model) => {
+          {items.map(({ model, name, detail, state }) => {
             const selected = model.key === selectedModel;
-            const status = runtimeStatus(model);
-            const loading = status === "starting";
-            const needsLoad = model.runtime === "native-llamacpp" && status !== "reachable";
-            const context = model.context_window || model.contextWindow;
             return (
               <button
                 key={model.key}
@@ -49,23 +57,23 @@ export function ModelSidePanel({ panelRef, models, visibleModels, selectedModel,
                 className={selected ? "model-choice is-active" : "model-choice"}
                 data-testid="model-option"
                 aria-pressed={selected}
-                disabled={loading}
-                onClick={() => needsLoad ? onLoadModel?.(model) : setSelectedModel(model.key)}
+                disabled={state === "loading" || state === "stopping" || state === "unchecked"}
+                onClick={() => state === "downloaded" ? onLoadModel(model) : setSelectedModel(model.key)}
               >
-                <span className={"model-choice-status status-" + status} aria-hidden="true" />
+                <span className={"model-choice-status status-" + (state === "ready" ? "reachable" : state)} aria-hidden="true" />
                 <span>
-                  <strong>{displayModelName(model, models)}</strong>
-                  <small>{displayModelSecondary(model, models) || model.model || model.key}</small>
+                  <strong>{name}</strong>
+                  {detail && <small>{detail}</small>}
                 </span>
-                <em>{loading ? "Loading…" : needsLoad ? "Load model" : context ? Number(context).toLocaleString() + " ctx" : status}</em>
+                <em>{actions[state]}</em>
                 <Check size={17} className="model-choice-check" aria-hidden="true" />
               </button>
             );
           })}
         </div>
         <footer className="studio-model-picker-footer">
-          <span>{choices.length ? "Choose a ready model or load a downloaded one."
-            : onOpenModels ? "Open your models to download one or connect a server." : "Ask an administrator to load a model."}</span>
+          {!onOpenModels && !choices.length && <span>Ask an administrator to load a model.</span>}
+          {onDiscover && <button type="button" className="w2-button" onClick={() => { close(); onDiscover(); }}>Browse Model Hub</button>}
           {onOpenModels && <button type="button" className="w2-button" onClick={() => { close(); onOpenModels(); }}>Manage models</button>}
         </footer>
       </div>

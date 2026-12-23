@@ -1,13 +1,14 @@
 import { TaskThread } from "./TaskThread.jsx";
 import { ModeSidePanel } from "./ModeSidePanel.jsx";
 import { ModelSidePanel } from "./ModelSidePanel.jsx";
+import { chatModelChoices, chatModelShortcut } from "./chatModelChoices.js";
 import { ModelLoadDialog } from "../models/ModelLoadDialog.jsx";
 import { useChatCommands } from "./useChatCommands.js";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Bot, BookOpen, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, CodeXml, FileText, FolderOpen, Globe, ListPlus, Paperclip, PanelLeftOpen, PenLine, ShieldCheck, SquareSlash, Square, X } from "lucide-react";
 
-import { displayModelName, labelize, modelHealthLine, runtimeStatus } from "../../lib/display.js";
+import { displayModelName, labelize, modelHealthLine, modelTransition, runtimeStatus } from "../../lib/display.js";
 import { useReliableAction } from "../../lib/actionRegistry.js";
 import {
   deleteAttachment,
@@ -147,7 +148,6 @@ export function HomeView(props) {
     contextCapsules,
     selectedContextCapsuleId,
     setSelectedContextCapsuleId,
-    hasHealthyRouteableChatModel,
     onOpenModels,
     runModelAction,
     onConnectLocalEndpoint,
@@ -230,6 +230,27 @@ export function HomeView(props) {
   // Composer indicator: what model is routed and whether it is running.
   const modelIsMock = selectedModelObject?.key === "dry-run" || selectedModelObject?.provider === "mock";
   const modelRuntimeStatus = modelIsMock ? "reachable" : runtimeStatus(selectedModelObject);
+  const canManageModels = props.role === "admin";
+  const modelChoices = useMemo(
+    () => chatModelChoices(models, visibleModels, canManageModels),
+    [models, visibleModels, canManageModels],
+  );
+  const shortcut = chatModelShortcut(modelChoices, canManageModels);
+  const transition = modelTransition(selectedModelObject);
+  const loadFailed = !healthy && !transition && Boolean(selectedModelObject?.lastLoadFailure || selectedModelObject?.last_load_failure);
+  const discoverModels = () => go("discover");
+  const openModelPicker = () => {
+    setCmd(null);
+    setRecipePanelOpen(false);
+    setModelPanelOpen(true);
+  };
+  const startWithModel = () => {
+    if (shortcut.discover) return discoverModels();
+    if (loadFailed || !shortcut.choice) return openModelPicker();
+    if (shortcut.choice.state === "downloaded") return setLoadDialogModel(shortcut.choice.model);
+    setSelectedModel(shortcut.choice.model.key);
+    composerRef.current?.focus();
+  };
 
   // ---- Command menu (Claude Code style) -------------------------------
   // source "typed": opened by a leading "/" in the composer; the composer
@@ -520,13 +541,22 @@ export function HomeView(props) {
         {/* Content Area */}
         <div className="cc-content-area">
           <div className="cc-chat-column">
-            {!hasHealthyRouteableChatModel && (
+            {transition ? (
+              <div className="chat-launch-readiness" data-testid="chat-model-transition">
+                <span role="status">{selectedModelHealthLine}</span>
+                {canManageModels && <button type="button" onClick={onOpenModels}>Manage models</button>}
+              </div>
+            ) : !healthy && (
               <section className="chat-launch-readiness" data-testid="chat-launch-readiness" role="region" aria-labelledby="chat-launch-readiness-title">
-                <h2 id="chat-launch-readiness-title">{props.role === "admin"
-                  ? "Load a model to start chatting."
-                  : "Ask an administrator to load a chat model."}</h2>
-                {props.role === "admin" && <>
-                  <button type="button" className="chat-find-model" onClick={onOpenModels}>Find a model</button>
+                <h2 id="chat-launch-readiness-title">{loadFailed
+                  ? `${displayModelName(selectedModelObject, models)} failed to load.`
+                  : shortcut.message}</h2>
+                {shortcut.label && (
+                  <button type="button" className="chat-find-model" onClick={startWithModel}>
+                    {loadFailed && !shortcut.discover ? "Choose model" : shortcut.label}
+                  </button>
+                )}
+                {canManageModels && (
                   <details className="chat-setup-options" onKeyDown={(event) => {
                     if (event.key === "Escape") {
                       event.currentTarget.open = false;
@@ -535,11 +565,12 @@ export function HomeView(props) {
                   }}>
                     <summary>More options <ChevronDown size={14} aria-hidden="true" /></summary>
                     <div>
+                      <button type="button" onClick={onOpenModels}>Manage models</button>
                       <button type="button" onClick={onConnectLocalEndpoint}>Connect endpoint</button>
                       <button type="button" onClick={onEnableTestingMode}>Try Testing Mode <small>Sample replies only</small></button>
                     </div>
                   </details>
-                </>}
+                )}
               </section>
             )}
             {orderedHomeTasks.length === 0 ? (
@@ -809,11 +840,7 @@ export function HomeView(props) {
                       className="composer-chip composer-model-chip"
                       data-testid="chat-model-chip"
                       title={selectedModelHealthLine}
-                      onClick={() => {
-                        setCmd(null);
-                        setRecipePanelOpen(false);
-                        setModelPanelOpen(true);
-                      }}
+                      onClick={openModelPicker}
                     >
                       <span className={`cc-model-dot status-${modelRuntimeStatus}`} aria-hidden="true" />
                       <span className="composer-chip-model-name" data-testid="chat-selected-model-key" data-model-key={selectedModel || ""}>{displayModelName(selectedModelObject || selectedModel, models)}</span>
@@ -881,15 +908,15 @@ export function HomeView(props) {
               {modelPanelOpen && (
                 <ModelSidePanel
                   panelRef={modelPanelRef}
-                  models={models}
-                  visibleModels={visibleModels}
+                  choices={modelChoices}
                   selectedModel={selectedModel}
                   setSelectedModel={(key) => {
                     setSelectedModel(key);
                     setModelPanelOpen(false);
                     window.requestAnimationFrame(() => modelButtonRef.current?.focus());
                   }}
-                  onOpenModels={props.role === "admin" ? onOpenModels : undefined}
+                  onOpenModels={canManageModels ? onOpenModels : undefined}
+                  onDiscover={canManageModels ? discoverModels : undefined}
                   onLoadModel={(model) => { setModelPanelOpen(false); setLoadDialogModel(model); }}
                   returnFocusRef={modelButtonRef}
                   close={() => {

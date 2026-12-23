@@ -179,7 +179,14 @@
   background: transparent;
   max-height: 40dvh;
 }
-#chatView .chat-launch-readiness h2 { margin: 0; font-size: .9rem; font-weight: 450; color: var(--ui-secondary); }
+#chatView .chat-launch-readiness :is(h2, [role="status"]) {
+  margin: 0;
+  max-width: min(100%, 54ch);
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  font-weight: 450;
+  color: var(--ui-secondary);
+}
 #chatView .chat-launch-readiness :is(button, summary) {
   display: inline-flex;
   align-items: center;

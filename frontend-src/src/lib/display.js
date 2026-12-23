@@ -46,8 +46,15 @@ export function isUserFacingModel(model, testingMode) {
   return true;
 }
 
+export function modelTransition(model) {
+  const status = (model?.loadStatus || model?.load_status)?.status || runtimeStatus(model);
+  if (status === "stopping") return "stopping";
+  return ["starting", "loading", "warming"].includes(status) ? "loading" : null;
+}
+
 export function isModelHealthy(model) {
   if (!model) return false;
+  if (modelTransition(model)) return false;
   if (model.key === "dry-run" || ["mock", "hash-vector"].includes(model.provider)) return true;
   return runtimeStatus(model) === "reachable" && !modelMismatchLine(model);
 }
@@ -63,6 +70,8 @@ export function isModelRouteable(model) {
 
 export function modelHealthLine(model, models) {
   if (!model) return "No model selected.";
+  const transition = modelTransition(model);
+  if (transition) return `${transition === "loading" ? "Loading" : "Stopping"} ${displayModelName(model, models)}…`;
   if (model.key === "dry-run") return "Testing Mode is ready.";
   const mismatch = modelMismatchLine(model);
   if (mismatch) return mismatch;
