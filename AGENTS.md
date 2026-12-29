@@ -40,6 +40,20 @@ Before changing files:
 4. Read `THREAT_MODEL.md` before security-adjacent changes.
 5. For non-trivial work, state a short plan with checkable outcomes and keep the user updated.
 
+## Coordinating project agents
+
+For multi-agent work or a major pass, follow [the project board workflow](docs/PROJECT_BOARD.md).
+The lead starts one named pass. Each participating agent claims a distinct area, reports its
+current task, updates at milestones or blockers and at least every five minutes during long work,
+then records the evidence or handoff. The lead relays any workers without board access, summarizes
+changes in chat and owns the final Git operation. This adds no delegation or permission grants.
+
+After each major pass, build and run the unattended browser suite from the board workflow.
+Perform Skydive QA on the identified Rasputin build and compare against
+LM Studio and Unsloth Studio using the same workflows. Record evidence and run the board check.
+Missing evidence keeps parity open. Fix reproducible gaps, start a fresh pass and retest before
+claiming parity. Browser tests supplement the Windows pass. Never count a blocked run as a pass.
+
 ## Editing rules
 
 - Frontend source lives in `frontend-src/`. Never hand-edit generated `frontend/`; rebuild it with

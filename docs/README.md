@@ -11,6 +11,7 @@ competing "current" roadmaps from forming.
 | --- | --- | --- |
 | Install or run Rasputin | [`README.md`](../README.md) | User-facing commands and platform guidance |
 | Join the project as a coding agent | [`CODEX_ONBOARDING.md`](CODEX_ONBOARDING.md) | Repository map, test workflow, and agent gotchas |
+| Coordinate agents and compare Windows workflows | [`PROJECT_BOARD.md`](PROJECT_BOARD.md) | Live reports, Skydive evidence and per-pass scoring |
 | Inherit or maintain the codebase | [`MAINTAINER_HANDOFF.md`](MAINTAINER_HANDOFF.md) | First-day workflow, ownership boundaries, maintenance baseline, and handoff acceptance |
 | Understand the architecture | [`RASPUTIN_ARCHITECTURE_GUIDE.md`](RASPUTIN_ARCHITECTURE_GUIDE.md) | Runtime and frontend architecture reference |
 | Run CI, build installers, and ship app updates | [`GITHUB_ACTIONS_DELIVERY.md`](GITHUB_ACTIONS_DELIVERY.md) | Automated gates, signed draft releases, update bootstrap and remaining evidence |

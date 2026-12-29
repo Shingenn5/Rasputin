@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Rasputin · Project agents</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#101418;color:#edf1f6;font:16px/1.5 system-ui;overflow-wrap:anywhere}
+  main {max-width:1000px;margin:auto;padding:clamp(14px,4vw,40px)}
+  header,h2 {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1,h2,h3,p {margin:0 0 .6rem}
+  h2 {font-size:1.35rem}
+  h3 {margin-top:1.5rem}
+  section {border-top:1px solid #45515e;margin-top:24px;padding-top:24px}
+  article {background:#1b222a;border-radius:10px;padding:16px;border-left:3px solid #7bc7f7}
+  article p {margin:.5rem 0}
+  .agents {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+  span,button {font:600 .88rem system-ui;color:#9ed3ff;background:#253748;border-radius:5px;padding:5px 10px}
+  button {border:1px solid #57758c;padding:10px}
+  button,summary {cursor:pointer}
+  :focus-visible {outline:3px solid #f8cc69;outline-offset:3px}
+  .blocked,.stale {color:#ffc47f}
+  .done {color:#82e1b4}
+  small,section>p,main>p {color:#bbc7d5;font-weight:400}
+  table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(.84rem,2vw,1rem)}
+  td,th {border-bottom:1px solid #34404b;text-align:center;padding:10px 3px}
+  th:first-child {width:34%;text-align:left}
+  summary {color:#9ed3ff;padding:12px 0}
+</style>
+<script>
+  addEventListener('DOMContentLoaded', () => {
+    const toggle = document.querySelector('button');
+    let live = location.hash !== '#paused';
+    function refreshLabel() {
+      toggle.textContent = live ? 'Pause updates' : 'Resume updates';
+    }
+    toggle.onclick = () => {
+      live = !live;
+      location.hash = live ? 'live' : 'paused';
+      if (live) location.reload();
+      refreshLabel();
+    };
+    refreshLabel();
+    for (const stamp of document.querySelectorAll('article:not(:has(.done)) time')) {
+      if (Date.now()/1000 - Number(stamp.dataset.at) > 300) {
+        stamp.className = 'stale';
+        stamp.textContent += ' · stale';
+      }
+    }
+    setInterval(() => {
+      if (live && !document.hidden && !document.querySelector('details[open]') &&
+          !getSelection().toString() && !document.querySelector(':focus-visible')) location.reload();
+    }, 3000);
+  });
+</script>
+</head>
+<body>
+<main>
+<header><h1>Project agents</h1><button type="button">Pause updates</button></header>
+<p>Rasputin · Updates every 3 seconds while viewing. Opening evidence pauses refresh.</p>
+<p>2 smooth · 1 friction · 0 failed · — untested. Every row must match the strongest peer.</p>
