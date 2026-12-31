@@ -45,10 +45,14 @@ report automatically.
    Playwright Chromium and uses a disposable loopback Native Host. A locked screen can
    still run this part. It awards no Skydive points.
 2. Read the [user testing playbook](RASPUTIN_USER_TESTING_PLAYBOOK.md). For source Desktop run
-   `.\.venv\Scripts\python.exe scripts/skydive_desktop.py`. It creates a temporary
-   profile, uses a free loopback port and requests exit after ten minutes. Use the tray
-   Quit command to finish early. Record any startup failure. Installed evidence requires
-   separate verification of the identified installed build.
+   `.\.venv\Scripts\python.exe scripts/skydive_desktop.py`. This copies the development
+   Electron runtime to temporary storage and loads the current checkout. For an independent
+   test of the installed Windows build, verify the version and its support for isolated
+   profiles, then use the same command with `--installed`. Record the two builds separately.
+   Each launch creates a disposable profile, uses a free loopback port and requests exit
+   after twenty minutes. Close the test window to finish early. The launcher owns a
+   Windows Job to clean up any remaining test children. Verify model unload in the UI
+   before closing. Cleanup by the launcher cannot establish normal product shutdown.
 3. Use Skydive through the Computer Use skill. Identify the exact window, observe,
    perform one action, refresh and verify the outcome. Repeat with both peers on the
    same hardware. Use disposable chats, equivalent starting states, the same local GGUF

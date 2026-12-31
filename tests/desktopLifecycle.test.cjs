@@ -4,6 +4,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
+const { once } = require("node:events");
 const test = require("node:test");
 
 const {
@@ -149,6 +150,31 @@ test("Desktop attaches to a Native Server and ordinary quit leaves it running", 
     assert.equal(supervisor.attachedToNativeHost, false);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Windows Desktop stop releases a model process owned by its backend", {
+  skip: process.platform !== "win32", timeout: 20000,
+}, async () => {
+  const directory = temporaryDirectory("desktop-model-tree");
+  const supervisor = new BackendSupervisor({ projectRoot, dataDir: directory, logDir: directory });
+  const backend = spawn(process.execPath, ["-e", `
+    const model = require("node:child_process").spawn(process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true, detached: true });
+    model.on("spawn", () => process.send(model.pid));
+  `], { stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true });
+  supervisor.child = backend;
+  backend.once("close", () => { supervisor.child = null; });
+  let modelPid;
+  try {
+    [modelPid] = await once(backend, "message", { signal: AbortSignal.timeout(5000) });
+    assert.ok(pidIsAlive(modelPid));
+    await supervisor.stop();
+    assert.equal(pidIsAlive(modelPid), false, "model must not survive a normal Desktop exit");
+  } finally {
+    if (pidIsAlive(modelPid)) await terminateProcessTree(modelPid);
+    if (pidIsAlive(backend.pid)) await terminateProcessTree(backend.pid);
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

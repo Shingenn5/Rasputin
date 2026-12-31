@@ -357,7 +357,15 @@ class BackendSupervisor extends EventEmitter {
 
     this.stopping = true;
     this.setStatus("stopping", "Stopping Desktop Runtime");
-    child.kill("SIGTERM");
+    // On Windows SIGTERM removes only the backend. Once it exits, taskkill
+    // can no longer find its llama-server descendants through the parent PID.
+    if (process.platform === "win32") {
+      if (child.exitCode === null && child.signalCode === null) {
+        await terminateProcessTree(child.pid);
+      }
+    } else {
+      child.kill("SIGTERM");
+    }
 
     const deadline = Date.now() + 4_000;
     while (this.child === child && Date.now() < deadline) {
@@ -365,12 +373,7 @@ class BackendSupervisor extends EventEmitter {
     }
     if (this.child !== child) return;
 
-    if (process.platform === "win32") {
-      spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
-        stdio: "ignore",
-        windowsHide: true,
-      });
-    } else {
+    if (process.platform !== "win32") {
       child.kill("SIGKILL");
     }
 
