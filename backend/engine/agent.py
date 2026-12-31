@@ -93,6 +93,18 @@ FILE_SNIPPET_TERMS = (
 )
 
 
+# Keep stopped requests in the transcript, but never repeat them as model
+# instructions or summarize them into future prompts. Voice turns have no task.
+_PROMPT_MESSAGES = """
+    FROM messages AS m
+    WHERE m.session_id=? AND m.evicted=0
+      AND NOT EXISTS (
+          SELECT 1 FROM tasks AS t
+          WHERE t.id=m.task_id AND t.session_id=m.session_id AND t.status='cancelled'
+      )
+"""
+
+
 class AgentHub:
     def __init__(self):
         store.init_db()
@@ -953,7 +965,7 @@ class AgentHub:
     def recent_messages(self, session_id, limit=10):
         with store._lock, store.connect() as conn:
             rows = conn.execute(
-                "SELECT role,content,task_id,created_at FROM messages WHERE session_id=? AND evicted=0 ORDER BY created_at DESC LIMIT ?",
+                "SELECT role,content,task_id,created_at " + _PROMPT_MESSAGES + " ORDER BY created_at DESC LIMIT ?",
                 (session_id, max(1, min(int(limit), 30))),
             ).fetchall()
         return [dict(row) for row in reversed(rows)]
@@ -2285,7 +2297,7 @@ class AgentHub:
     async def compact_session(self, task):
         with store._lock, store.connect() as conn:
             rows = conn.execute(
-                "SELECT id, role, content FROM messages WHERE session_id=? AND evicted=0 ORDER BY created_at ASC",
+                "SELECT id, role, content " + _PROMPT_MESSAGES + " ORDER BY created_at ASC",
                 (task.session_id,),
             ).fetchall()
         messages = [dict(row) for row in rows]

@@ -2238,6 +2238,20 @@ class BackendSmokeTests(unittest.TestCase):
         self.assertFalse(any("another owner" in content for content in contents))
         self.assertEqual(result["workspace_id"], "C:/workspace/tool-owner")
 
+    def testCancelledTurnStaysInTranscriptButNotModelHistory(self):
+        local_hub = agent.AgentHub()
+        task = agent.AgentTask("Stopped request", "dry-run", "general", mode="chat")
+        task.owner_id = "test"
+        task.status = "cancelled"
+        local_hub._persist_task(task)
+        local_hub._add_message(task.session_id, None, "user", "Keep this voice turn")
+        local_hub._add_message(task.session_id, task.id, "user", task.objective)
+
+        history = local_hub.recent_messages(task.session_id, limit=1)
+        self.assertEqual([m["content"] for m in history], ["Keep this voice turn"])
+        transcript = local_hub.session(task.session_id, "test")["messages"]
+        self.assertIn(task.objective, [m["content"] for m in transcript])
+
     def testSessionCompactionRewritesOneBoundedCheckpoint(self):
         local_hub = agent.AgentHub()
         task = agent.AgentTask(
@@ -2249,6 +2263,12 @@ class BackendSmokeTests(unittest.TestCase):
         )
         task.owner_id = "test"
         local_hub._persist_task(task)
+        stopped = agent.AgentTask("Never summarize this stopped request", "dry-run", "general", mode="chat")
+        stopped.owner_id = task.owner_id
+        stopped.session_id = task.session_id
+        stopped.status = "cancelled"
+        local_hub._persist_task(stopped)
+        local_hub._add_message(task.session_id, stopped.id, "user", stopped.objective)
         with runtime_store._lock, runtime_store.connect() as conn:
             conn.execute(
                 "UPDATE sessions SET summary=? WHERE id=?",
@@ -2283,6 +2303,7 @@ class BackendSmokeTests(unittest.TestCase):
             )
 
         self.assertIn("Existing decision that must survive.", prompts[0])
+        self.assertNotIn(stopped.objective, prompts[0])
         self.assertTrue(checkpoint.startswith("[Checkpoint]:"))
         self.assertLessEqual(len(checkpoint), summary_limit)
         self.assertIn("archive IDs", checkpoint)
@@ -2295,7 +2316,7 @@ class BackendSmokeTests(unittest.TestCase):
                 "SELECT COUNT(*) AS count FROM eviction_log WHERE session_id=? AND kind='message_archive'",
                 (task.session_id,),
             ).fetchone()["count"]
-        self.assertEqual(active, 4)
+        self.assertEqual(active, 5)  # Four model turns plus the untouched cancelled transcript.
         self.assertEqual(archived, 4)
 
     def testWarsatProtocolsAndPlanAreSafeByDefault(self):
