@@ -1,5 +1,35 @@
 # Project agents and comparative QA
 
+## Interactive review desk
+
+From the repository root run `.\.venv\Scripts\python.exe -m scripts.review_desk`.
+For a Windows shortcut use the repository's `.venv\Scripts\pythonw.exe` as the target,
+`-m scripts.review_desk` as arguments and the repository root as **Start in**.
+It opens a local browser session. Reopen the shortcut if disconnected. The loopback
+service exits after five minutes without a heartbeat. Keep the launch URL private.
+
+1. Select a pass or create one. Agent cards and history use the same explicit reports
+   as the CLI below. The read-only HTML snapshot updates on the next CLI report.
+2. **New idea** records a proposal, measurable outcome and owner. Edit, park or restore
+   it at any time before application. Assigning a name does not start an agent.
+3. **Create workspace** makes a shared preview for this pass from the first committed
+   HEAD, then a separate idea branch from the current preview. Use **Idea folder** to
+   find the checkout for implementation. Have the owner work, test and commit there.
+   Each worktree needs its own dependencies. Use a new pass for a new baseline.
+4. **Review changes** shows the combined diff against the preview. Check binary files
+   separately. Confirm to create a single local preview commit. **Preview folder**
+   opens the combined source for testing. **Review rollback** shows the inverse change
+   against today's preview. Confirm to create a compensating commit. Conflicts,
+   uncommitted edits in the affected worktrees and stale reviews stop the operation.
+5. Keep the resulting commit IDs for scoped integration and normal verification.
+   Preview actions do not publish, install, merge into your working branch or remove
+   worktrees. Rollback covers tracked source changes only. Data migrations, installed
+   packages and external effects require separate recovery.
+
+The desk is a maintainer tool for a trusted local repository. Run
+`.\.venv\Scripts\python.exe -m unittest tests.testProjectBoard tests.testReviewDesk`
+and `node tests/reviewDesk.mjs` to exercise it with disposable repositories.
+
 Use one pass for a coherent change that can be judged end to end, such as a new model
 workflow, a major UI revision or a runtime change. Group related edits and tests together.
 Each revised product build gets its own pass. A lead coordinates the work and performs

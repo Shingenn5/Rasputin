@@ -1,0 +1,94 @@
+// Run from the repository root with node tests/reviewDesk.mjs.
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+
+const root = mkdtempSync(join(tmpdir(), 'rasputin-desk-'));
+const git = (cwd, ...args) => execFileSync('git', args, {cwd, stdio:'pipe'});
+function commit(cwd, value) {
+  writeFileSync(join(cwd, 'sample'), value);
+  git(cwd, 'add', 'sample');
+  git(cwd, 'commit', '-m', 'fixture');
+}
+let service, browser;
+try {
+  git(root, 'init');
+  git(root, 'config', 'user.email', 'test@example.invalid');
+  git(root, 'config', 'user.name', 'Test');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  commit(root, 'base');
+  service = spawn(process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python',
+    ['-u', '-c', String.raw`
+from scripts.review_desk import *
+import sys
+root = Path(sys.argv[1])
+board.board_dir = lambda: root / ".cache" / "project-board"
+webbrowser.open = print
+serve()
+`, root], {stdio:['ignore','pipe','inherit']});
+  const [line] = await Promise.race([once(service.stdout, 'data'), once(service, 'exit')]);
+  const url = new URL(line.toString().trim());
+  browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  const click = name => page.getByRole('button', {name, exact:true}).click();
+  const fill = (label, value) => page.getByRole('textbox', {name:label}).fill(value);
+  await page.goto(url.href);
+  assert.equal((await page.request.post(url.origin + '/desk', {data:{action:'read'}})).status(), 403);
+  await click('New pass');
+  await fill('Pass name', 'review');
+  await fill('Build or objective', 'Test candidate');
+  await click('Save');
+  await click('New idea');
+  execFileSync(process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python',
+    ['-c', `
+import sys
+from pathlib import Path
+from scripts import project_board as board
+board.run(Path(sys.argv[1]) / ".cache" / "project-board",
+          board.parser().parse_args(["update","review","qa","tests","testing","Live fixture report"]))
+`, root]);
+  await page.locator('#agents').getByText('Live fixture report').waitFor({state:'attached'});
+  await fill('Idea', 'Try <img> as text');
+  await fill('worth keeping', 'Measurable improvement');
+  await fill('Owner', 'dev');
+  await click('Save');
+  await click('Park');
+  await click('Restore');
+  await click('Edit');
+  await fill('Owner', 'qa');
+  await click('Save');
+  await page.getByText('#1 · qa', {exact:true}).waitFor();
+  await click('Create workspace');
+  await page.getByText('Workspace ready').waitFor();
+  assert.equal(await page.locator('img').count(), 0);
+  commit(join(root, '.worktrees', 'idea-1'), 'candidate');
+  await click('Review changes');
+  await page.getByText('+candidate', {exact:true}).waitFor();
+  await click('Apply to preview');
+  await page.getByText('Applied', {exact:true}).waitFor();
+  const preview = join(root, '.worktrees', 'preview-1', 'sample');
+  assert.equal(readFileSync(preview, 'utf8'), 'candidate');
+  await click('Review rollback');
+  await click('Roll back preview');
+  await page.getByText('Workspace ready').waitFor();
+  assert.equal(readFileSync(preview, 'utf8'), 'base');
+  await page.locator('#quality').click();
+  for (const width of [1280, 768, 375]) {
+    await page.setViewportSize({width, height:850});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  console.log('PASS: isolated review, rollback, access guard, text escaping and three viewport sizes');
+} finally {
+  await browser?.close();
+  if (service && service.exitCode === null) {
+    const exit = once(service, 'exit');
+    service.kill();
+    await exit;
+  }
+  rmSync(root, {recursive:true, force:true, maxRetries:3});
+}

@@ -1,0 +1,36 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#101418;color:#eff3f5;font:15px/1.5 "Segoe UI",system-ui,sans-serif;--line:#313a43;--muted:#acbbc8;--mint:#88e4c0}
+body,h1,h2,h3,p{margin:0}
+header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:18px 5%;background:#171d23;border-bottom:1px solid var(--line)}
+header b{font-size:18px}i{display:inline-block;background:var(--mint);color:#102721;padding:1px 9px;border-radius:7px;margin-right:6px;font-style:normal}
+header span{border-left:1px solid #46525d;padding-left:14px;color:var(--muted)}
+header small,.row>:first-child{margin-right:auto}
+header small{margin-left:auto;margin-right:0;color:var(--mint)}
+main{width:min(1150px,92%);margin:36px auto;overflow-wrap:anywhere}
+h1{font-size:clamp(27px,4vw,38px);letter-spacing:-1.3px}
+h2{font-size:20px;letter-spacing:-.45px}h3{font-size:17px}
+p,small,time{color:var(--muted)}p{margin:6px 0 16px;white-space:pre-line}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:4%;margin:34px 0}
+section,aside{min-width:0}
+button,input,textarea,select{font:inherit;background:#202a33;border:1px solid #414e59;color:inherit;border-radius:8px;padding:8px 13px;max-width:100%}
+button,summary,select{cursor:pointer}button{font-weight:600;font-size:14px}
+button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--mint);color:#102822;border-color:transparent}
+:focus-visible{outline:3px solid #ffcc72;outline-offset:3px}
+article,.empty,dialog{background:#191f26;border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:12px}
+.empty{text-align:center;padding:40px 20px;border-style:dashed}
+article .row{gap:8px}article .row+small{display:block;margin-top:9px}
+em{font-size:12px;font-weight:600;color:#aed3ff;background:#243549;padding:3px 9px;border-radius:6px;font-style:normal}
+.done,.applied,.plus{color:var(--mint)}.done,.applied{background:#19382f}
+.blocked,.stale,.minus,#error,.warning{color:#ffc28b}
+details{border-top:1px solid var(--line)}summary{padding:15px 0;font-weight:600}
+table{width:100%;table-layout:fixed;border-collapse:collapse}td,th{text-align:center;border-bottom:1px solid var(--line);padding:8px 2px}
+td:first-child,th:first-child{text-align:left;width:37%}
+td button{padding:4px 8px;overflow-wrap:anywhere}
+dialog{width:min(500px,94%);margin:auto;color:inherit;padding:25px}
+dialog::backdrop{background:#05080bbb}label{display:block;margin:15px 0}
+input,textarea{display:block;width:100%;margin-top:6px}
+#review{width:min(1000px,95%)}pre{background:#101418;max-height:55vh;padding:14px;overflow:auto;font-size:13px}
+#events p{border-left:2px solid #426477;padding-left:12px}
+@media(max-width:760px){.grid{display:block}aside{margin-top:28px}header{gap:8px}main{margin:18px auto}article{padding:14px}table{font-size:13px}}
