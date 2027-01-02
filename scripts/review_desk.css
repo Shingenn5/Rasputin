@@ -77,6 +77,21 @@ aside,section{margin:26px 0}
 .report em{text-transform:capitalize;font-size:13px}
 .report .blocked,.report .stale{background:#382c24}
 [hidden]{display:none!important}
+#follow{width:100%;margin-bottom:12px}
+#follow[aria-pressed=true]{color:var(--mint);border-color:#367765}
+#passes small{display:block;margin-top:3px;font-size:12px}
+#newPass{margin-top:14px}
+#proposals{overflow:auto}
+#proposals h3{margin:6px 0}
+#compareDesigns{width:min(1300px,96%);max-height:94dvh;overflow:auto;overflow-wrap:anywhere}
+#options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#options label{border:2px solid #414e59;border-radius:12px;padding:10px;margin:0;cursor:pointer}
+#options label:has(:checked){border-color:var(--mint);background:#19382f}
+#options label:has(:focus-visible){outline:3px solid #ffcc72}
+#options img{display:block;width:100%;height:clamp(130px,28vh,330px);object-fit:contain;background:#101418;border-radius:6px;margin-bottom:12px}
+#options input{display:inline-block;width:18px;height:18px;min-height:0;vertical-align:middle;margin:0 9px 0 0;accent-color:var(--mint)}
+#options p,#decisionStatus{font-size:14px;margin:8px 0}
+@media(max-width:760px){#options{grid-template-columns:1fr}#options img{height:140px}}
 header{padding:8px 2.5%}
 main{display:grid;grid-template-columns:clamp(214px,18vw,290px) 1fr;max-width:1800px;margin:auto;overflow-wrap:anywhere}
 nav,.workspace,.columns,aside,section{min-width:0;min-height:0}

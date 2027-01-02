@@ -4,6 +4,12 @@ if (location.hash) {
   history.replaceState(null, '', '/');
 }
 let current = '', paused = false, busy = false, previous = '', generation = 0;
+let following = true;
+function follow(enabled) {
+  following=enabled;
+  $('follow').setAttribute('aria-pressed',String(enabled));
+  $('follow').textContent=enabled?'Following Codex':'Follow Codex';
+}
 function node(tag, text, style = '') {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -34,6 +40,7 @@ async function run(action, fields) {
   try {
     const result = await request(action, {...fields, screen:$('screen').querySelector(':checked').value});
     if (action === 'start') {
+      follow(false);
       current = fields.pass;
       selectedAgent='';
       positions.clear();
@@ -234,6 +241,10 @@ function milestones(data) {
     ['In preview',data.ideas.some(i=>i.applied),'Keep a change applied in preview.'],
     ['Parity',!data.gaps.length,'Meet the full comparative QA requirements.']
   ];
+  if(data.passes.find(p=>p.name===data.name)?.chat){
+    goals[0]=['Designs ready',data.reviews.length>0,'Publish three examples.'];
+    goals[3]=['Design chosen',data.reviews.some(r=>r.choice>0),'Approve a design.'];
+  }
   const count=goals.filter(g=>g[1]).length;
   $('quests').hidden=false;
   $('earned').textContent=count+' / '+goals.length;
@@ -371,16 +382,96 @@ function paginate(id, size) {
 }
 function layoutLists() {
   const wide=matchMedia('(min-width: 960px)').matches;
-  paginate('passes',wide?Math.max(3,Math.floor((innerHeight-220)/48)):4);
+  paginate('passes',wide?Math.max(3,Math.floor((innerHeight-268)/48)):4);
   paginate('agents',wide && innerHeight<600?1:2);
   paginate('ideas',1);
+  paginate('proposals',1);
+}
+async function compare(review) {
+  const session=current;
+  const dialog=$('compareDesigns');
+  const decided=review.choice!==null;
+  $('decisionTitle').textContent=review.subject;
+  $('decisionOwner').textContent=review.agent+' · '+(decided?'Decision saved':'Choose a design or ask for another round.');
+  $('feedback').value=review.feedback || '';
+  $('feedback').readOnly=decided;
+  $('feedbackLabel').hidden=decided && !review.feedback;
+  $('verdict').hidden=decided;
+  $('decisionStatus').textContent='Loading examples…';
+  $('approve').disabled=true;
+  $('approve').textContent='Approve selection';
+  $('options').replaceChildren();
+  dialog.showModal();
+  try {
+    const result=await request('examples',{pass:session,review:review.id});
+    if(!dialog.open) return;
+    let selected=0;
+    const cards=review.options.map((option,index)=>{
+      const card=node('label','');
+      const radio=node('input','');
+      radio.type='radio';
+      radio.name='design';
+      radio.checked=review.choice===index+1;
+      radio.disabled=decided;
+      radio.onchange=()=>{
+        selected=index+1;
+        $('approve').disabled=false;
+        $('approve').textContent='Approve '+option.title;
+      };
+      const image=new Image();
+      image.alt=option.title+' preview';
+      image.src='data:image/png;base64,'+result.images[index];
+      card.append(image,radio,node('strong',option.title),node('p',option.detail));
+      return card;
+    });
+    $('options').replaceChildren(...cards);
+    $('decisionStatus').textContent=decided ? verdict(review) :
+      'Your choice goes back to this Codex task. Approval alone does not change any files.';
+    function decide(choice) {
+      const feedback=$('feedback').value.trim();
+      if(!choice && !feedback) {
+        $('decisionStatus').textContent='Tell Codex what to change.';
+        $('feedback').focus();
+        return;
+      }
+      run('decide',{pass:session,review:review.id,choice,feedback});
+    }
+    $('approve').onclick=()=>decide(selected);
+    $('revise').onclick=()=>decide(0);
+  } catch (error) {
+    $('verdict').hidden=true;
+    $('decisionStatus').textContent=error.message;
+  }
+}
+function verdict(review) {
+  if(review.choice===null) return 'Waiting for your input';
+  return review.choice ? 'Approved · '+review.options[review.choice-1].title : 'Changes requested';
+}
+function renderProposals(data,chat) {
+  $('manual').hidden=chat;
+  $('choices').hidden=!chat;
+  const reviews=[...data.reviews].sort((a,b)=>Number(!!a.decided)-Number(!!b.decided));
+  const pending=reviews.filter(r=>!r.decided).length;
+  $('waiting').textContent=pending?pending+' awaiting input':'';
+  $('proposals').replaceChildren(...reviews.map(review=>{
+    const card=node('article','');
+    card.append(node('small',review.agent),node('h3',review.subject),
+      node('p',verdict(review),review.decided?'':'warning'));
+    if(review.feedback) card.append(node('p',review.feedback));
+    card.append(button(review.decided?'View decision':'Compare 3 designs',()=>compare(review),'primary'));
+    return card;
+  }));
+  if (!reviews.length) {
+    $('proposals').append(node('p','Keep working in Codex. When an agent submits designs, you can compare them here.'));
+  }
 }
 function render(data) {
   const navFocus=document.activeElement?.dataset.session;
   const focused=document.activeElement?.dataset.agent;
   $('passes').replaceChildren(...data.passes.map(p=>{
-    const b=button(sessionLabel(p.name),async ()=>{
-      if (busy || current===p.name) return;
+    const b=button(p.chat?p.target:sessionLabel(p.name),async ()=>{
+      if (busy) return;
+      follow(false);
       selectedAgent='';
       positions.delete('agents');
       positions.delete('ideas');
@@ -388,17 +479,28 @@ function render(data) {
       await refresh(true,p.name);
     });
     b.dataset.session=p.name;
+    if(p.pending) b.append(node('small','Review needed','warning'));
     b.title=p.target;
     if(p.name===data.name) b.setAttribute('aria-current','true');
     return b;
   }));
   $('add').disabled = !data.name;
   if (!data.name) {
-    $('sessionTitle').textContent = 'Create a session to get started';
+    $('sessionTitle').textContent = 'Start with a prompt in Codex';
+    $('manual').hidden=true;
+    $('choices').hidden=false;
+    $('proposals').textContent='Your agents and design choices will appear here.';
     return;
   }
+  if(current!==data.name) {
+    selectedAgent='';
+    positions.delete('proposals');
+    positions.delete('agents');
+  }
   current = data.name;
-  $('sessionTitle').textContent=sessionLabel(current);
+  const work=data.passes.find(p=>p.name===current);
+  renderProposals(data,Boolean(work.chat));
+  $('sessionTitle').textContent=work.chat?work.target:sessionLabel(current);
   $('about').hidden=false;
   milestones(data);
   $('target').textContent = current+'\n'+data.passes.find(p => p.name === current).target;
@@ -416,13 +518,15 @@ function render(data) {
     row.append(node('h3', a.agent), node('em', stale ? a.state + ' · stale' : a.state, stale ? 'stale' : a.state));
     const report=node('div','','report');
     const idea=data.ideas.find(item=>a.area==='idea-'+item.id);
+    const pending=data.reviews.find(r=>r.agent===a.agent && r.choice===null);
     report.append(row);
     if (idea) report.append(node('strong',idea.title));
+    if (pending) report.append(button('Review designs',()=>compare(pending)));
     report.append(node('p', a.note), node('small', a.area + ' · ' + new Date(a.at*1000).toLocaleString()));
     card.append(station(a,stale),report);
     return card;
   }));
-  if (!data.agents.length) $('agents').append(node('p', 'Launch an agent from an idea to see its work here.'));
+  if (!data.agents.length) $('agents').append(node('p', work.chat?'Waiting for an agent report from Codex.':'Launch an agent from an idea to see its work here.'));
   reports=data.events;
   showHistory(selectedAgent,false);
   layoutLists();
@@ -442,10 +546,10 @@ function render(data) {
   }));
 }
 async function refresh(force = false, session = current) {
-  if (!force && (paused || busy || document.hidden)) return;
+  if (!force && (paused || busy || document.hidden || $('compareDesigns').open)) return;
   const seq = ++generation;
   try {
-    const data = await request('read',{pass:session});
+    const data = await request('read',{pass:session,follow:following && !document.querySelector('dialog[open]')});
     if (seq !== generation) return;
     const signature = JSON.stringify(data) + Math.floor(Date.now()/30000);
     if (force || signature !== previous) {
@@ -482,6 +586,11 @@ function ideaForm(item) {
 }
 $('add').onclick = () => ideaForm();
 window.addEventListener('resize',layoutLists);
+$('follow').onclick=()=>{
+  follow(!following);
+  positions.clear();
+  refresh(true);
+};
 $('pause').onclick = () => {
   paused = !paused;
   document.body.classList.toggle('paused',paused);
@@ -492,5 +601,5 @@ for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest
 refresh();
 setInterval(refresh, 3000);
 setInterval(() => {
-  if (paused || document.hidden) request('ping').catch(() => {});
+  if (paused || document.hidden || document.querySelector('dialog[open]')) request('ping').catch(() => {});
 }, 60000);

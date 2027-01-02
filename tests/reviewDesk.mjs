@@ -126,7 +126,45 @@ board.run(Path(sys.argv[1]) / ".cache" / "project-board",
     await page.setViewportSize({width, height:850});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
-  console.log('PASS: isolated review, rollback, access guard, text escaping and three viewport sizes');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:1366,height:720});
+  const bridge=(thread, ...args)=>execFileSync(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python',
+    ['-c', `
+from scripts import chat_board as cb
+from pathlib import Path
+import sys
+root=Path(sys.argv.pop(1))
+cb.board.board_dir=lambda: root / ".cache" / "project-board"
+if sys.argv[1]=="report":
+    cb.board.run(cb.board.board_dir(), cb.board.parser().parse_args(["update",sys.argv[2],"design","composer","working","Drafting alternatives"]))
+else:
+    cb.main()
+`,root,...args],{env:{...process.env,CODEX_THREAD_ID:thread},encoding:'utf8'}).trim();
+  const task=bridge('chat-one','start','Composer designs');
+  bridge('chat-one','report',task);
+  const pic=join(root,'.cache','project-board','captures','1','before.png');
+  const submit=()=>bridge('chat-one','propose',task,'design','Pick a composer',
+    ...['Compact','Expanded','Tools'].flatMap(n=>['--option',n,'Test '+n,pic]));
+  submit();
+  await click('Follow Codex');
+  await click('Compare 3 designs');
+  await page.locator('#options label').nth(1).click();
+  await page.locator('#feedback').fill('Keep keyboard support');
+  await click('Approve Expanded');
+  await page.getByText('Approved · Expanded',{exact:true}).waitFor();
+  assert.deepEqual(JSON.parse(bridge('chat-two','decisions')),[]);
+  const [decision]=JSON.parse(bridge('chat-one','decisions'));
+  assert.equal(decision.choice,2);
+  assert.equal(decision.feedback,'Keep keyboard support');
+  submit();
+  await click('Review designs');
+  await click('Request changes');
+  await page.getByText('Tell Codex what to change.').waitFor();
+  await page.locator('#feedback').fill('Make it narrower');
+  await click('Request changes');
+  await page.getByText('Changes requested',{exact:true}).waitFor();
+  assert.equal(JSON.parse(bridge('chat-one','decisions'))[0].choice,0);
+  console.log('PASS: review, rollback, desktop layout, chat handoff, approval, revisions and thread isolation');
 } finally {
   await browser?.close();
   if (service && service.exitCode === null) {

@@ -14,6 +14,7 @@ import base64
 
 from scripts import project_board as board
 from scripts import review_jobs as jobs
+from scripts import chat_board
 
 
 def git(path, *args):
@@ -50,6 +51,7 @@ class Desk:
         with closing(sqlite3.connect(self.db)) as db:
             board.initialize(db)
             jobs.setup(db)
+            chat_board.setup(db)
             db.execute("""CREATE TABLE IF NOT EXISTS ideas (
                 id INTEGER PRIMARY KEY, pass TEXT, title TEXT, goal TEXT, owner TEXT,
                 base TEXT, applied TEXT, parked INTEGER DEFAULT 0)""")
@@ -59,7 +61,7 @@ class Desk:
             db.row_factory = sqlite3.Row
             if data.get("action") == "read":
                 db.execute("BEGIN")
-                return self.read(db, data.get("pass"))
+                return self.read(db, data.get("pass"), data.get("follow", False))
             db.execute("BEGIN IMMEDIATE")
             result = self.change(db, data)
             if "job" in result:
@@ -68,14 +70,21 @@ class Desk:
                 return {}
             return result
 
-    def read(self, db, name):
-        passes = [dict(r) for r in db.execute("SELECT * FROM passes ORDER BY rowid DESC")]
+    def read(self, db, name, follow=False):
+        passes = [dict(r) for r in db.execute("""
+            SELECT p.name,p.target,c.pass IS NOT NULL AS chat,
+            (SELECT count(*) FROM reviews WHERE pass=p.name AND decided IS NULL) AS pending
+            FROM passes p LEFT JOIN chat_work c ON c.pass=p.name ORDER BY p.rowid DESC
+        """)]
         if not passes:
             return {"passes": []}
+        if follow:
+            name = next((p["name"] for p in passes if p["chat"]), name)
         if not any(p["name"] == name for p in passes):
             name = passes[0]["name"]
         cells, _, gaps = board.score(db, name)
-        return dict(passes=passes, name=name, agents=[dict(r) for r in board.latest(db, name)],
+        return dict(passes=passes, name=name, reviews=chat_board.reviews(db,name),
+                    agents=[dict(r) for r in board.latest(db, name)],
                     events=[dict(r) for r in db.execute(
                         "SELECT * FROM events WHERE pass=? ORDER BY rowid DESC LIMIT 50", (name,))],
                     ideas=[dict(r, run=jobs.latest(db, r["id"])) for r in db.execute(
@@ -92,6 +101,15 @@ class Desk:
         row = db.execute("SELECT rowid FROM passes WHERE name=?", (name,)).fetchone()
         if not row:
             raise ValueError("Unknown pass.")
+        if action == "decide":
+            return chat_board.answer(db, name, data)
+        if action == "examples":
+            images = db.execute("""SELECT image FROM examples JOIN reviews ON reviews.id=examples.review
+                                   WHERE reviews.pass=? AND reviews.id=? ORDER BY slot""",
+                                (name, data.get("review"))).fetchall()
+            if len(images) != 3:
+                raise ValueError("Examples unavailable.")
+            return {"images":[base64.b64encode(r[0]).decode() for r in images]}
         if action == "add":
             db.execute("INSERT INTO ideas(pass,title,goal,owner) VALUES (?,?,?,?)",
                        (name, field(data, "title"), field(data, "goal"), field(data, "owner")))

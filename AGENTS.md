@@ -206,6 +206,15 @@ creating or updating the scoped PR. Follow this workflow; merging still needs cl
 
 This section applies to Codex and other OpenAI coding agents.
 
+Use the desktop board as a companion to this chat for delegated work and visual
+design reviews. Follow the [Codex handoff](docs/PROJECT_BOARD.md#codex-handoff).
+Start a linked task from the lead thread, relay actual agent names, areas and milestones,
+and check this thread's decisions before continuing a review. For UI alternatives
+publish three rendered options before editing the product. Wait for a decision,
+honor revision requests and implement only the selected direction within the user's
+scope. Do not start duplicate board workers. These reporting steps grant no extra
+delegation or implementation authority.
+
 Work directly by default. Follow the current Codex runtime instructions for any delegation;
 never copy the Claude-specific Fable/Sonnet/Haiku tiering policy below.
 

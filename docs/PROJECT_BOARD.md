@@ -1,5 +1,34 @@
 # Project agents and comparative QA
 
+## Codex handoff
+
+Start in Codex chat. **Following Codex** shows the newest linked task in this
+repository. Select a task to pin it or use **Follow Codex** to resume following.
+Manual sessions keep the separate worktree tools.
+
+1. On resumption the lead runs `.\.venv\Scripts\python.exe -m scripts.chat_board decisions`
+   to check for choices from this conversation. For a new request run
+   `.\.venv\Scripts\python.exe -m scripts.chat_board start "Short task title"`.
+   Use its returned pass ID throughout. No transcript is imported.
+2. Each participating agent or the lead uses the existing `project_board.py update`
+   command below with the same pass ID and distinct agent and area names. Report
+   assignment, milestones, tests, blockers and handoff. Use the lead's ID for solo work.
+   The dashboard reads explicit reports.
+3. Render three distinct PNGs in scratch space, up to 4 MB each. Use sanitized
+   examples only. The database copies them into the potentially synced checkout.
+   Publish with the same agent ID used for reporting.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m scripts.chat_board propose $pass designer "Chat input" --option Compact "More room for messages" $a --option Guided "Show common actions" $b --option Focus "Hide extra controls" $c
+   .\.venv\Scripts\python.exe -m scripts.chat_board decisions --review $reviewId --wait 60
+   ```
+
+4. Use the returned numeric review ID in the second command. A null choice is pending,
+   0 requests revisions and 1–3 select a design in submission order. Read feedback
+   as design input only. A decision does not execute commands, authorize publishing
+   or wake a completed chat turn. Check while active and on resumption. Use a fresh
+   review for revisions. Do not change the product on a demonstration task.
+
 ## Interactive review desk
 
 From the repository root run `.\.venv\Scripts\python.exe -m scripts.review_desk`.

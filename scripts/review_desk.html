@@ -4,9 +4,10 @@
 <body><header><b><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h16v2h3v10h-4v3h3v3h2v2h-7v-3h-3v-3H8v6H2zm6 5v4h7V7z"/></svg>Rasputin</b><span>Project board</span><small id="live">Connecting…</small><button id="pause">Pause updates</button></header>
 <main>
 <nav aria-label="Work sessions">
-<h2>Work sessions</h2>
-<button id="newPass" aria-label="New session">New session</button>
+<h2>Codex work</h2>
+<button id="follow" aria-pressed="true">Following Codex</button>
 <div id="passes"></div>
+<button id="newPass" aria-label="New session">Manual session</button>
 </nav>
 <div class="workspace">
 <div class="landscape">
@@ -25,13 +26,25 @@
 <div class="row"><h2>Agent stations</h2><small id="roster"></small></div>
 <div id="agents"></div>
 </aside>
-<section>
+<section id="manual">
 <div class="row"><h2>Ideas &amp; changes</h2><button class="primary" id="add" aria-label="New idea">New idea</button></div>
 <fieldset id="screen"><legend>Preview</legend><label><input type="radio" name="screen" value="chat" checked>Chat</label><label><input type="radio" name="screen" value="models">Models</label><label><input type="radio" name="screen" value="settings/general">Settings</label></fieldset>
 <div id="ideas"></div>
 </section>
+<section id="choices" hidden>
+<div class="row"><h2>Design reviews</h2><small id="waiting"></small></div>
+<div id="proposals"></div>
+</section>
 </div></div>
 </main>
+<dialog id="compareDesigns" aria-labelledby="decisionTitle">
+<div class="row"><h2 id="decisionTitle"></h2><button class="close">Close</button></div>
+<p id="decisionOwner"></p>
+<div id="options"></div>
+<label id="feedbackLabel">Feedback for Codex<textarea maxlength="500" rows="2" id="feedback" placeholder="Optional with approval. Required for changes."></textarea></label>
+<div class="row" id="verdict"><button id="revise">Request changes</button><button class="primary" id="approve" disabled>Approve selection</button></div>
+<p id="decisionStatus" role="status"></p>
+</dialog>
 <div id="brief" popover><button popovertarget="brief">Close</button><h2>Session details</h2><p id="target"></p></div>
 <div id="progress" popover><button popovertarget="progress">Close</button><h2>Milestones</h2><ul id="goals"></ul></div>
 <div id="history" popover><button popovertarget="history">Close</button><h2>Activity log</h2><div id="events"></div></div>
