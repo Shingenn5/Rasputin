@@ -34,3 +34,11 @@ input,textarea{display:block;width:100%;margin-top:6px}
 #review{width:min(1000px,95%)}pre{background:#101418;max-height:55vh;padding:14px;overflow:auto;font-size:13px}
 #events p{border-left:2px solid #426477;padding-left:12px}
 @media(max-width:760px){.grid{display:block}aside{margin-top:28px}header{gap:8px}main{margin:18px auto}article{padding:14px}table{font-size:13px}}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#pair figure{margin:0;min-width:0}
+#pair img{display:block;width:100%;cursor:zoom-in;margin:8px 0}
+#pair figure:has(img.zoom){grid-column:1/-1}
+#pair img.zoom{cursor:zoom-out}
+#review:has(img){width:min(1500px,96%)}
+#review:has(img) pre{max-height:26vh}
+@media(max-width:760px){#pair{grid-template-columns:1fr}}

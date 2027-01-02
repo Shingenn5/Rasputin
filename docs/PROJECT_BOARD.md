@@ -10,13 +10,19 @@ service exits after five minutes without a heartbeat. Keep the launch URL privat
 
 1. Select a pass or create one. Agent cards and history use the same explicit reports
    as the CLI below. The read-only HTML snapshot updates on the next CLI report.
-2. **New idea** records a proposal, measurable outcome and owner. Edit, park or restore
-   it at any time before application. Assigning a name does not start an agent.
+2. **New idea** records a proposal, measurable outcome and owner. Choose Chat, Models or
+   General settings for the screenshot. **Launch agent** starts a Codex CLI job using
+   the signed-in Windows account, creating an idea workspace if needed. Only launch
+   trusted briefs and repositories. Assigning a name alone does not launch anything.
 3. **Create workspace** makes a shared preview for this pass from the first committed
    HEAD, then a separate idea branch from the current preview. Use **Idea folder** to
-   find the checkout for implementation. Have the owner work, test and commit there.
+   find the checkout for manual implementation. Automated runs ask Codex to test the
+   change and list its files. The board commits those paths locally and starts QA.
+   If a run stops with uncommitted edits, inspect the idea folder before retrying.
    Each worktree needs its own dependencies. Use a new pass for a new baseline.
-4. **Review changes** shows the combined diff against the preview. Check binary files
+4. **Run QA** tests committed changes without another agent invocation. **Before & after**
+   shows the last run's captures. **Review changes** only includes matching captures and
+   shows the combined diff against the preview. Check binary files
    separately. Confirm to create a single local preview commit. **Preview folder**
    opens the combined source for testing. **Review rollback** shows the inverse change
    against today's preview. Confirm to create a compensating commit. Conflicts,
@@ -29,6 +35,29 @@ service exits after five minutes without a heartbeat. Keep the launch URL privat
 The desk is a maintainer tool for a trusted local repository. Run
 `.\.venv\Scripts\python.exe -m unittest tests.testProjectBoard tests.testReviewDesk`
 and `node tests/reviewDesk.mjs` to exercise it with disposable repositories.
+
+### What the automated checks cover
+
+The browser comparison builds each revision's frontend with the maintainer checkout's
+Vite dependencies and compares it on one isolated local backend. It blocks API writes
+from the page. Changes to backend behavior, first-run flows and native controls need
+separate verification. Captures in the ignored board cache may sync with the checkout.
+
+VM QA needs Workstation on the host, `pywinpty==3.1.2` in the board environment,
+the running encrypted Rasputin-QA VM on the configured H drive and VMware Tools.
+The host reads Windows-user-encrypted `vm.clixml` and `guest.clixml` from the local
+Rasputin-QA-Setup folder for VMware's interactive password prompts. Never put
+credentials in an idea. The VM must have an unlocked RasQA desktop, Python, Node/npm,
+and signed-in Codex with the Computer Use skill and node_repl available to CLI runs.
+PowerShell must allow the guest script. Keep shared folders and drag-and-drop off.
+
+The runner copies source archives for the preview tip and proposed merged tree through
+VMware Tools. It checks the guest name, builds the two source Desktops in separate
+folders, then requests Chat → Settings → Chat, composer focus and a window capture
+using Skydive. A completed tool trace and two PNGs are required for guest evidence.
+The guest job folders under C:\RasQA are retained for diagnosis and consume disk space.
+An unavailable guest, missing tools or missing evidence leaves VM QA blocked.
+Manual preview approval remains possible. This smoke check does not award peer scores.
 
 Use one pass for a coherent change that can be judged end to end, such as a new model
 workflow, a major UI revision or a runtime change. Group related edits and tests together.

@@ -9,8 +9,11 @@ import sqlite3
 import subprocess
 import time
 import webbrowser
+import threading
+import base64
 
 from scripts import project_board as board
+from scripts import review_jobs as jobs
 
 
 def git(path, *args):
@@ -46,6 +49,7 @@ class Desk:
         self.db = folder / "board.sqlite3"
         with closing(sqlite3.connect(self.db)) as db:
             board.initialize(db)
+            jobs.setup(db)
             db.execute("""CREATE TABLE IF NOT EXISTS ideas (
                 id INTEGER PRIMARY KEY, pass TEXT, title TEXT, goal TEXT, owner TEXT,
                 base TEXT, applied TEXT, parked INTEGER DEFAULT 0)""")
@@ -57,7 +61,12 @@ class Desk:
                 db.execute("BEGIN")
                 return self.read(db, data.get("pass"))
             db.execute("BEGIN IMMEDIATE")
-            return self.change(db, data)
+            result = self.change(db, data)
+            if "job" in result:
+                db.commit()
+                threading.Thread(target=jobs.worker, args=(self, *result["job"]), daemon=False).start()
+                return {}
+            return result
 
     def read(self, db, name):
         passes = [dict(r) for r in db.execute("SELECT * FROM passes ORDER BY rowid DESC")]
@@ -69,7 +78,7 @@ class Desk:
         return dict(passes=passes, name=name, agents=[dict(r) for r in board.latest(db, name)],
                     events=[dict(r) for r in db.execute(
                         "SELECT * FROM events WHERE pass=? ORDER BY rowid DESC LIMIT 50", (name,))],
-                    ideas=[dict(r) for r in db.execute(
+                    ideas=[dict(r, run=jobs.latest(db, r["id"])) for r in db.execute(
                         "SELECT * FROM ideas WHERE pass=? ORDER BY id DESC", (name,))],
                     tasks=[[label, *[cells.get((app, key)) for app in board.APPS]]
                            for key, label in board.TASKS.items()], gaps=gaps)
@@ -91,6 +100,16 @@ class Desk:
         if not idea:
             raise ValueError("Unknown idea.")
         key = idea["id"]
+        run = jobs.latest(db, key)
+        if action == "images":
+            if not run or not run["kind"] or run["id"] != data.get("run"):
+                raise ValueError("Refresh to see current evidence.")
+            prefix = "vm-" if run["kind"].startswith("Skydive") else ""
+            directory = self.db.parent / "captures" / str(run["id"])
+            return {side: base64.b64encode((directory / (prefix + side + ".png")).read_bytes()).decode()
+                    for side in ("before", "after")}
+        if jobs.active(run) and action not in ("folder", "preview", "review"):
+            raise ValueError("Wait for the current run to finish.")
         if action == "edit":
             db.execute("UPDATE ideas SET title=?, goal=?, owner=? WHERE id=?",
                        (field(data, "title"), field(data, "goal"), field(data, "owner"), key))
@@ -104,13 +123,18 @@ class Desk:
             return {}
         if idea["parked"]:
             raise ValueError("Restore this idea first.")
-        if action == "prepare" and not idea["base"]:
+        if action in ("prepare", "launch") and not idea["base"]:
             if not target.exists():
                 git(self.root, "worktree", "add", "-b", "codex/" + preview, str(target), "HEAD")
             base = clean(target, "codex/" + preview)
             git(self.root, "worktree", "add", "-b", "codex/" + trial, str(source), base)
             db.execute("UPDATE ideas SET base=? WHERE id=?", (base, key))
-            return {}
+            if action == "prepare":
+                return {}
+        if action in ("launch", "test") and (idea["base"] or action == "launch"):
+            screen = data.get("screen", "chat")
+            run_id = jobs.queue(db, idea, action, screen)
+            return {"job": (dict(idea), action, screen, run_id)}
         if not idea["base"]:
             raise ValueError("Create the workspace first.")
         if action in ("folder", "preview"):
@@ -137,7 +161,8 @@ class Desk:
             diff = git(target, "diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch", tip, tree)
             if len(diff) > 500000:
                 raise ValueError("Diff exceeds 500,000 characters. Split this idea before review.")
-            return dict(revision=revision, diff=diff, verb=verb)
+            matching = bool(run and run["revision"] == json.dumps(revision) and run["kind"])
+            return dict(revision=revision, diff=diff, verb=verb, matching=matching)
         if revision != data.get("revision") or clean(target, "codex/" + preview) != tip:
             raise ValueError("The changes moved. Review the new diff before confirming.")
         commit = git(target, "commit-tree", tree, "-p", tip, "-m", f"{verb} {trial} ({head[:12]})")
@@ -157,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'none'; connect-src 'self'; "
-                         "script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                         "script-src 'self'; style-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)

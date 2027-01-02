@@ -1,8 +1,14 @@
+from contextlib import closing
+import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
+import json
+import time
 from pathlib import Path
 
 from scripts.review_desk import Desk, git
+from scripts import review_jobs as jobs
 
 
 class ReviewDeskTests(unittest.TestCase):
@@ -82,3 +88,36 @@ class ReviewDeskTests(unittest.TestCase):
         self.call("park")
         self.assertTrue(self.idea.is_dir())
         self.assertEqual(self.call("read")["ideas"][0]["parked"], 0)
+
+    def test_worker_claim_and_revision_bound_evidence(self):
+        self.commit(self.idea, "candidate")
+        revision = self.call("review")["revision"]
+        with patch("scripts.review_desk.threading.Thread") as thread:
+            self.call("test")
+            thread.return_value.start.assert_called_once()
+            with self.assertRaisesRegex(ValueError, "current run"):
+                self.call("launch")
+            with self.assertRaisesRegex(ValueError, "current run"):
+                self.call("confirm", revision=revision)
+        with closing(sqlite3.connect(self.desk.db)) as db, db:
+            db.execute("UPDATE runs SET kind='Browser',state='blocked',revision=?", (json.dumps(revision),))
+        self.assertTrue(self.call("review")["matching"])
+        self.commit(self.idea, "replacement")
+        self.assertFalse(self.call("review")["matching"])
+        with self.assertRaisesRegex(ValueError, "moved"):
+            self.call("confirm", revision=revision)
+
+    def test_unsafe_manifest_rejected_before_staging(self):
+        tip = git(self.idea, "rev-parse", "HEAD")
+        for entry in ("../outside.md", ".env", ".git/config", "bad.exe", "BLOCKED"):
+            with self.assertRaises(jobs.Blocked):
+                jobs.checkpoint(self.idea, [entry], 1, tip)
+        self.assertEqual(git(self.idea, "status", "--porcelain"), "")
+
+    def test_stale_job_and_invalid_screen(self):
+        with self.assertRaisesRegex(ValueError, "screen"):
+            self.call("launch", screen="file:///bad")
+        self.assertFalse(jobs.active({"state":"done"}))
+        with closing(sqlite3.connect(self.desk.db)) as db, db:
+            db.execute("INSERT INTO runs(idea,state,stamp) VALUES(1,'testing',?)", (time.time()-300,))
+        self.assertEqual(self.call("read")["ideas"][0]["run"]["state"], "blocked")

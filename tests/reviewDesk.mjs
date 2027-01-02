@@ -28,6 +28,17 @@ import sys
 root = Path(sys.argv[1])
 board.board_dir = lambda: root / ".cache" / "project-board"
 webbrowser.open = print
+def implement(root, source, idea):
+    (source / "sample.md").write_text("candidate")
+    return ["sample.md"]
+def pair(root, revision, screen, folder):
+    for side in ("before","after"):
+        (folder / (side+".png")).write_bytes(base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+class Offline:
+    def ready(self):
+        raise jobs.Blocked("Fixture guest offline")
+jobs.implement, jobs.browser_pair, jobs.VMware = implement, pair, Offline
 serve()
 `, root], {stdio:['ignore','pipe','inherit']});
   const [line] = await Promise.race([once(service.stdout, 'data'), once(service, 'exit')]);
@@ -66,17 +77,24 @@ board.run(Path(sys.argv[1]) / ".cache" / "project-board",
   await click('Create workspace');
   await page.getByText('Workspace ready').waitFor();
   assert.equal(await page.locator('img').count(), 0);
-  commit(join(root, '.worktrees', 'idea-1'), 'candidate');
+  await click('Launch agent');
+  await page.locator('#ideas').getByText(/Fixture guest offline/).waitFor();
+  await click('Before & after');
+  await page.locator('#pair img').last().waitFor();
+  assert.equal(await page.locator('#pair img').count(), 2);
+  await click('Cancel');
   await click('Review changes');
+  await page.locator('#pair img').last().waitFor();
   await page.getByText('+candidate', {exact:true}).waitFor();
   await click('Apply to preview');
   await page.getByText('Applied', {exact:true}).waitFor();
-  const preview = join(root, '.worktrees', 'preview-1', 'sample');
+  const preview = join(root, '.worktrees', 'preview-1', 'sample.md');
   assert.equal(readFileSync(preview, 'utf8'), 'candidate');
   await click('Review rollback');
   await click('Roll back preview');
   await page.getByText('Workspace ready').waitFor();
-  assert.equal(readFileSync(preview, 'utf8'), 'base');
+  assert.throws(() => readFileSync(preview), {code:'ENOENT'});
+  assert.equal(readFileSync(join(root, '.worktrees', 'preview-1', 'sample'), 'utf8'), 'base');
   await page.locator('#quality').click();
   for (const width of [1280, 768, 375]) {
     await page.setViewportSize({width, height:850});

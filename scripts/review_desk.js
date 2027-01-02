@@ -32,12 +32,36 @@ async function run(action, fields) {
   for (const b of document.querySelectorAll('button,select')) b.disabled = true;
   $('error').textContent = '';
   try {
-    const result = await request(action, fields);
+    const result = await request(action, {...fields, screen:$('screen').value});
     if (action === 'start') current = fields.pass;
-    if (action === 'review') {
+    if (action === 'review' || action === 'images') {
+      const imagesOnly = action === 'images';
+      $('pair').replaceChildren();
+      $('confirm').hidden = $('diff').hidden = imagesOnly;
+      if (imagesOnly || result.matching) {
+        const shots = imagesOnly ? result : await request('images', fields);
+        for (const side of ['before','after']) {
+          const figure = node('figure','');
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + shots[side];
+          img.alt = side + ' · ' + fields.screenName;
+          img.tabIndex = 0;
+          img.onclick = () => img.classList.toggle('zoom');
+          img.onkeydown = e => { if (e.key === 'Enter') img.click(); };
+          figure.append(node('figcaption', side === 'before' ? 'Before' : 'After'), img);
+          $('pair').append(figure);
+        }
+      }
+      if (imagesOnly) {
+        $('change').textContent = 'Captured comparison · ' + fields.screenName;
+        $('revision').textContent = fields.kind + ' · Historical capture. Review changes to verify the current revision.';
+        $('review').showModal();
+        return;
+      }
       const undo = result.verb === 'Undo';
       $('change').textContent = result.verb + ' idea #' + fields.id + ' in preview';
       $('revision').textContent = 'Preview ' + result.revision[1].slice(0,10) +
+        ' · ' + (result.matching ? fields.kind : 'No matching screenshots') +
         ' · Check all files below. This creates a local commit. Binary contents are not shown.';
       $('diff').replaceChildren(...result.diff.split('\n').map(line =>
         node('div', line || ' ', line.startsWith('+') ? 'plus' : line.startsWith('-') ? 'minus' : '')));
@@ -70,18 +94,28 @@ function ideaCard(item) {
   card.append(titleRow, node('small', '#' + id + ' · ' + owner +
     (base ? ' · codex/idea-' + id : '') + (applied ? ' · ' + applied.slice(0,9) : '')), node('p', goal));
   const controls = node('div', '', 'row');
+  const job = item.run;
+  const running = ['working','testing'].includes(job?.state);
+  const info = {id, run:job?.id, kind:job?.kind, screenName:job?.screen};
+  if (job) {
+    card.append(node('p', job.note, job.state));
+    if (job.evidence) card.append(node('p', job.evidence));
+    if (job.kind) controls.append(button('Before & after', () => run('images', info)));
+  }
   function add(label, action, style) {
-    controls.append(button(label, () => run(action, {id}), style));
+    controls.append(button(label, () => run(action, info), style));
   }
   if (!parked) {
+    if (!applied && !running) add('Launch agent', 'launch', 'primary');
     if (base) {
-      add(applied ? 'Review rollback' : 'Review changes', 'review', applied ? 'warning' : 'primary');
+      if (!running && !applied) add('Run QA', 'test');
+      if (!running) add(applied ? 'Review rollback' : 'Review changes', 'review', applied ? 'warning' : '');
       add('Idea folder', 'folder');
       add('Preview folder', 'preview');
     } else add('Create workspace', 'prepare', 'primary');
   }
-  controls.append(button('Edit', () => ideaForm(item)));
-  if (!applied) add(parked ? 'Restore' : 'Park', 'park');
+  if (!running) controls.append(button('Edit', () => ideaForm(item)));
+  if (!running && !applied) add(parked ? 'Restore' : 'Park', 'park');
   card.append(controls);
   return card;
 }

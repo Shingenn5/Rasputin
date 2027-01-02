@@ -8,6 +8,8 @@
 <div class="grid"><section>
 <div class="row"><h2>Ideas &amp; changes</h2><button class="primary" id="add" aria-label="New idea">＋ New idea</button></div>
 <p>Try changes in a separate Git preview. Your working files and installed app stay untouched.</p>
+<label>Preview screen <select id="screen"><option value="chat">Chat</option><option value="models">Models</option><option value="settings/general">General settings</option></select></label>
+<p>Launch runs Codex in the idea workspace, then requests browser and VM checks. Approval stays with you.</p>
 <div id="ideas"></div>
 </section><aside>
 <div class="row"><h2>Agents</h2><button id="pause">Pause updates</button></div>
@@ -22,6 +24,6 @@
 </main>
 <dialog id="entry"><form><h2 id="heading"></h2><div id="fields"></div>
 <div class="row"><button type="button" class="close">Cancel</button><button class="primary">Save</button></div></form></dialog>
-<dialog id="review"><h2 id="change"></h2><p id="revision"></p><pre tabindex="0" id="diff"></pre>
+<dialog id="review"><h2 id="change"></h2><p id="revision"></p><div id="pair"></div><pre tabindex="0" id="diff"></pre>
 <div class="row"><button class="close">Cancel</button><button class="primary" id="confirm">Confirm</button></div></dialog>
 </body></html>
