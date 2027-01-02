@@ -74,11 +74,22 @@ board.run(Path(sys.argv[1]) / ".cache" / "project-board",
   await fill('Owner', 'qa');
   await click('Save');
   await page.getByText('#1 · qa', {exact:true}).waitFor();
+  await page.locator('#quests summary').click();
+  assert.equal(await page.locator('#earned').textContent(), '1 / 5');
+  assert.equal(await page.locator('.station.active canvas').count(), 2);
+  await page.getByRole('button', {name:'Activity for qa'}).press('Enter');
+  await page.locator('#events').getByText(/Live fixture report/).waitFor();
+  await click('Show all agents');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await page.locator('.active canvas').last().evaluate(el=>getComputedStyle(el).animationName), 'none');
+  await click('Pause updates');
+  await click('Resume updates');
   await click('Create workspace');
   await page.getByText('Workspace ready').waitFor();
   assert.equal(await page.locator('img').count(), 0);
   await click('Launch agent');
   await page.locator('#ideas').getByText(/Fixture guest offline/).waitFor();
+  assert.equal(await page.locator('.station:not(.active) canvas').count(), 1);
   await click('Before & after');
   await page.locator('#pair img').last().waitFor();
   assert.equal(await page.locator('#pair img').count(), 2);
@@ -88,12 +99,14 @@ board.run(Path(sys.argv[1]) / ".cache" / "project-board",
   await page.getByText('+candidate', {exact:true}).waitFor();
   await click('Apply to preview');
   await page.getByText('Applied', {exact:true}).waitFor();
+  assert.equal(await page.locator('#earned').textContent(), '2 / 5');
   const preview = join(root, '.worktrees', 'preview-1', 'sample.md');
   assert.equal(readFileSync(preview, 'utf8'), 'candidate');
   await click('Review rollback');
   await click('Roll back preview');
   await page.getByText('Workspace ready').waitFor();
   assert.throws(() => readFileSync(preview), {code:'ENOENT'});
+  assert.equal(await page.locator('#earned').textContent(), '1 / 5');
   assert.equal(readFileSync(join(root, '.worktrees', 'preview-1', 'sample'), 'utf8'), 'base');
   await page.locator('#quality').click();
   for (const width of [1280, 768, 375]) {

@@ -1,22 +1,27 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rasputin · Project board</title><link rel="stylesheet" href="/desk.css"><script defer src="/desk.js"></script></head>
-<body><header><b><i>R</i> Rasputin</b><span>Project board</span><small id="live" role="status">Connecting…</small></header>
+<body><header><b><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h16v2h3v10h-4v3h3v3h2v2h-7v-3h-3v-3H8v6H2zm6 5v4h7V7z"/></svg>Rasputin</b><span>Project board</span><small id="live">Connecting…</small><button id="pause">Pause updates</button></header>
 <main>
-<div class="row"><h1>Review desk</h1><select id="passes" aria-label="Project pass"></select><button id="newPass">New pass</button></div>
-<p id="target"></p><p role="alert" id="error"></p>
-<div class="grid"><section>
-<div class="row"><h2>Ideas &amp; changes</h2><button class="primary" id="add" aria-label="New idea">＋ New idea</button></div>
-<p>Try changes in a separate Git preview. Your working files and installed app stay untouched.</p>
-<label>Preview screen <select id="screen"><option value="chat">Chat</option><option value="models">Models</option><option value="settings/general">General settings</option></select></label>
-<p>Launch runs Codex in the idea workspace, then requests browser and VM checks. Approval stays with you.</p>
-<div id="ideas"></div>
-</section><aside>
-<div class="row"><h2>Agents</h2><button id="pause">Pause updates</button></div>
-<p>Latest reports · marked stale after 5 minutes</p>
+<div class="landscape">
+<canvas id="ridge" width="420" height="92" aria-hidden="true"></canvas>
+<div class="intro"><h1 aria-label="Review desk"><canvas id="title" width="63" height="8" aria-hidden="true">Review desk</canvas></h1>
+<p id="target"></p>
+<div class="switch"><select id="passes" aria-label="Project pass"></select><button id="newPass">New pass</button></div></div>
+</div>
+<details id="quests" hidden><summary><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10"/></svg>Pass milestones <span id="meter" aria-hidden="true"></span><span id="earned"></span></summary><ul id="goals"></ul></details>
+<p role="alert" id="error"></p>
+<aside>
+<div class="row"><h2>Agent stations</h2><small id="roster"></small></div>
 <div id="agents"></div>
-<details><summary>Activity history</summary><div id="events"></div></details>
-</aside></div>
+<details id="history"><summary>Activity history</summary><div id="events"></div></details>
+</aside>
+<section>
+<div class="row"><h2>Ideas &amp; changes</h2><button class="primary" id="add" aria-label="New idea">New idea</button></div>
+<label>Preview screen <select id="screen"><option value="chat">Chat</option><option value="models">Models</option><option value="settings/general">General settings</option></select></label>
+<p>Codex works in a separate workspace. Review the results before applying changes to your preview.</p>
+<div id="ideas"></div>
+</section>
 <details><summary id="quality">Comparative QA</summary>
 <p>2 smooth · 1 friction · 0 failed · — untested. Select a result to read its evidence.</p>
 <table><thead><tr><th>Workflow</th><th>Rasputin</th><th>LM Studio</th><th>Unsloth</th></tr></thead><tbody id="scores"></tbody></table>
