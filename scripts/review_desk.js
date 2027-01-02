@@ -32,8 +32,13 @@ async function run(action, fields) {
   for (const b of document.querySelectorAll('button,select')) b.disabled = true;
   $('error').textContent = '';
   try {
-    const result = await request(action, {...fields, screen:$('screen').value});
-    if (action === 'start') current = fields.pass;
+    const result = await request(action, {...fields, screen:$('screen').querySelector(':checked').value});
+    if (action === 'start') {
+      current = fields.pass;
+      selectedAgent='';
+      positions.clear();
+    }
+    if (action === 'add') positions.delete('ideas');
     if (action === 'review' || action === 'images') {
       const imagesOnly = action === 'images';
       $('pair').replaceChildren();
@@ -199,18 +204,6 @@ function drawLandscape() {
   shade.addColorStop(.5,'#111d2bde');
   shade.addColorStop(1,'#111d2b00');
   rect(0,0,420,92,shade);
-  const letters = {
-    R:'30 17 17 30 20 18 17',E:'31 16 16 30 16 16 31',V:'17 17 17 17 17 10 4',
-    I:'31 4 4 4 4 4 31',W:'17 17 17 21 21 21 10',D:'30 17 17 17 17 17 30',
-    S:'15 16 16 14 1 1 30',K:'17 18 20 24 20 18 17'
-  };
-  const ink=$('title').getContext('2d');
-  [...'REVIEW DESK'].forEach((letter,i) => {
-    ink.fillStyle = i<6 ? '#eff3f5' : '#88e4c0';
-    letters[letter]?.split(' ').forEach((row,y) => {
-      for(let x=0;x<5;x++) if (row & (16>>x)) ink.fillRect(i*6+x-(i>6?2:0),y,1,1);
-    });
-  });
 }
 
 function sprite(name, chest=false) {
@@ -332,7 +325,7 @@ function showHistory(name, expand=true) {
     b.setAttribute('aria-pressed',String(b.dataset.agent===name));
     b.lastChild.textContent=b.dataset.agent===name?'All logs':'View log';
   }
-  const summary=$('history').querySelector('summary');
+  const summary=$('history').querySelector('h2');
   summary.textContent=name ? 'Activity history · '+name : 'Activity history';
   const events=reports.filter(e=>!name || e.agent===name);
   $('events').replaceChildren(...events.map(e => node('p',
@@ -340,30 +333,83 @@ function showHistory(name, expand=true) {
   if (!events.length) $('events').append(node('p','No recent reports.'));
   if (name) $('events').prepend(button('Show all agents',()=>showHistory('')));
   if (expand) {
-    $('history').open=true;
-    summary.focus({preventScroll:true});
-    summary.scrollIntoView({block:'nearest'});
+    $('history').showPopover();
+    $('history').querySelector('button').focus();
   }
 }
+// Older sessions have short CLI identifiers. Keep those intact for agents.
+const legacyNames=new Map([
+  ['layout-01','Single-screen board'], ['arcade-01','Agent graphics'],
+  ['dispatch-01','Agent launch & VM tests'], ['review-01','Change previews'],
+  ['cancel-01','Stop a running task'], ['shutdown-01','App shutdown'],
+  ['desktop-036','Desktop 0.3.6 tests'], ['pass-01','Initial desktop tests']
+]);
+const sessionLabel = name => legacyNames.get(name) || name;
+const positions=new Map();
+function paginate(id, size) {
+  const list=$(id);
+  const items=[...list.children];
+  const pages=Math.ceil(items.length/size);
+  let page=Math.min(positions.get(id)||0,Math.max(0,pages-1));
+  const pagerId=id+'Pages';
+  const pager=$(pagerId)||node('div','','pager');
+  pager.id=pagerId;
+  if (!pager.isConnected) list.after(pager);
+  pager.hidden=pages<=1;
+  function display() {
+    positions.set(id,page);
+    items.forEach((el,i)=>el.hidden=Math.floor(i/size)!==page);
+    const prev=button('Previous',()=>{page--;display();});
+    const next=button('Next',()=>{page++;display();});
+    prev.disabled=page===0;
+    next.disabled=page>=pages-1;
+    const focused=pager.contains(document.activeElement);
+    pager.replaceChildren(prev,node('small',(page+1)+' / '+pages),next);
+    if (focused) (next.disabled?prev:next).focus();
+  }
+  display();
+}
+function layoutLists() {
+  const wide=matchMedia('(min-width: 960px)').matches;
+  paginate('passes',wide?Math.max(3,Math.floor((innerHeight-220)/48)):4);
+  paginate('agents',wide && innerHeight<600?1:2);
+  paginate('ideas',1);
+}
 function render(data) {
+  const navFocus=document.activeElement?.dataset.session;
   const focused=document.activeElement?.dataset.agent;
-  $('passes').replaceChildren(...data.passes.map(p => new Option(p.name, p.name)));
+  $('passes').replaceChildren(...data.passes.map(p=>{
+    const b=button(sessionLabel(p.name),async ()=>{
+      if (busy || current===p.name) return;
+      selectedAgent='';
+      positions.delete('agents');
+      positions.delete('ideas');
+      $('error').textContent='';
+      await refresh(true,p.name);
+    });
+    b.dataset.session=p.name;
+    b.title=p.target;
+    if(p.name===data.name) b.setAttribute('aria-current','true');
+    return b;
+  }));
   $('add').disabled = !data.name;
   if (!data.name) {
-    $('target').textContent = 'Create your first pass to collect ideas and agent reports.';
+    $('sessionTitle').textContent = 'Create a session to get started';
     return;
   }
-  current = $('passes').value = data.name;
+  current = data.name;
+  $('sessionTitle').textContent=sessionLabel(current);
+  $('about').hidden=false;
   milestones(data);
-  $('target').textContent = data.passes.find(p => p.name === current).target;
+  $('target').textContent = current+'\n'+data.passes.find(p => p.name === current).target;
   $('ideas').replaceChildren(...data.ideas.map(ideaCard));
   if (!data.ideas.length) {
     const empty = node('div', '', 'empty');
-    empty.append(sprite('loot',true), node('h3','What should change?'), node('p','Add an idea, an owner and a way to judge the result.'),
-      button('Add first idea', () => $('add').click()));
+    empty.append(sprite('loot',true), node('h3','What should change?'), node('p','Add an idea, then launch an agent. You can compare the results before approving or rolling back a change.'));
     $('ideas').append(empty);
   }
-  $('roster').textContent = data.agents.length + ' reporting · stale after 5 min';
+  $('roster').textContent = data.agents.length + ' reporting';
+  $('roster').title='Reports are marked stale after five minutes.';
   $('agents').replaceChildren(...data.agents.map(a => {
     const card = node('article', ''), row = node('div', '', 'row');
     const stale = a.state !== 'done' && Date.now()/1000 - a.at > 300;
@@ -376,11 +422,13 @@ function render(data) {
     card.append(station(a,stale),report);
     return card;
   }));
-  if (!data.agents.length) $('agents').append(node('p', 'Waiting for the first agent report.'));
+  if (!data.agents.length) $('agents').append(node('p', 'Launch an agent from an idea to see its work here.'));
   reports=data.events;
   showHistory(selectedAgent,false);
+  layoutLists();
+  if(navFocus) [...$('passes').children].find(b=>b.dataset.session===navFocus)?.focus({preventScroll:true});
   if(focused) [...$('agents').querySelectorAll('.station')].find(b=>b.dataset.agent===focused)?.focus({preventScroll:true});
-  $('quality').textContent = 'Comparative QA · ' + (data.gaps.length ? 'Open' : 'Parity reached');
+  $('quality').textContent = 'Compare apps · ' + (data.gaps.length ? 'Incomplete' : 'Parity reached');
   $('evidence').textContent = '';
   $('scores').replaceChildren(...data.tasks.map(([label,...cells]) => {
     const tr = node('tr','');
@@ -393,11 +441,11 @@ function render(data) {
     return tr;
   }));
 }
-async function refresh(force = false) {
+async function refresh(force = false, session = current) {
   if (!force && (paused || busy || document.hidden)) return;
   const seq = ++generation;
   try {
-    const data = await request('read');
+    const data = await request('read',{pass:session});
     if (seq !== generation) return;
     const signature = JSON.stringify(data) + Math.floor(Date.now()/30000);
     if (force || signature !== previous) {
@@ -427,18 +475,13 @@ function form(action, title, fields, item = {}) {
   };
   $('entry').showModal();
 }
-$('newPass').onclick = () => form('start','New project pass',[['pass','Pass name'],['target','Build or objective']]);
+$('newPass').onclick = () => form('start','New work session',[['pass','Session name'],['target','What do you want to accomplish?']]);
 function ideaForm(item) {
   form(item ? 'edit' : 'add', item ? 'Edit idea' : 'New idea',
     [['title','Idea'],['goal','What would make it worth keeping?'],['owner','Owner or team']], item);
 }
 $('add').onclick = () => ideaForm();
-$('passes').onchange = e => {
-  selectedAgent='';
-  current = e.target.value;
-  $('error').textContent = '';
-  refresh(true);
-};
+window.addEventListener('resize',layoutLists);
 $('pause').onclick = () => {
   paused = !paused;
   document.body.classList.toggle('paused',paused);

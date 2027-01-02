@@ -50,9 +50,9 @@ serve()
   const fill = (label, value) => page.getByRole('textbox', {name:label}).fill(value);
   await page.goto(url.href);
   assert.equal((await page.request.post(url.origin + '/desk', {data:{action:'read'}})).status(), 403);
-  await click('New pass');
-  await fill('Pass name', 'review');
-  await fill('Build or objective', 'Test candidate');
+  await click('New session');
+  await fill('Session name', 'review');
+  await fill('What do you want to accomplish?', 'Test candidate');
   await click('Save');
   await click('New idea');
   execFileSync(process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python',
@@ -74,12 +74,14 @@ board.run(Path(sys.argv[1]) / ".cache" / "project-board",
   await fill('Owner', 'qa');
   await click('Save');
   await page.getByText('#1 · qa', {exact:true}).waitFor();
-  await page.locator('#quests summary').click();
+  await page.locator('#quests').click();
+  await page.locator('#progress').getByRole('button',{name:'Close'}).click();
   assert.equal(await page.locator('#earned').textContent(), '1 / 5');
   assert.equal(await page.locator('.station.active canvas').count(), 2);
   await page.getByRole('button', {name:'Activity for qa'}).press('Enter');
   await page.locator('#events').getByText(/Live fixture report/).waitFor();
   await click('Show all agents');
+  await page.keyboard.press('Escape');
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('.active canvas').last().evaluate(el=>getComputedStyle(el).animationName), 'none');
   await click('Pause updates');
@@ -108,6 +110,17 @@ board.run(Path(sys.argv[1]) / ".cache" / "project-board",
   assert.throws(() => readFileSync(preview), {code:'ENOENT'});
   assert.equal(await page.locator('#earned').textContent(), '1 / 5');
   assert.equal(readFileSync(join(root, '.worktrees', 'preview-1', 'sample'), 'utf8'), 'base');
+  await click('New session');
+  await fill('Session name', 'Other work');
+  await fill('What do you want to accomplish?', 'Switch sessions');
+  await click('Save');
+  await page.getByRole('button',{name:'review',exact:true}).press('Enter');
+  await page.getByText('Workspace ready').waitFor();
+  for (const [width,height] of [[1366,650],[1280,720],[1440,900],[1920,1080]]) {
+    await page.setViewportSize({width,height});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),height);
+    assert.equal(await page.locator('#passes [aria-current]').innerText(),'review');
+  }
   await page.locator('#quality').click();
   for (const width of [1280, 768, 375]) {
     await page.setViewportSize({width, height:850});

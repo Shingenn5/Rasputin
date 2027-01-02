@@ -3,30 +3,42 @@
 <title>Rasputin · Project board</title><link rel="stylesheet" href="/desk.css"><script defer src="/desk.js"></script></head>
 <body><header><b><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h16v2h3v10h-4v3h3v3h2v2h-7v-3h-3v-3H8v6H2zm6 5v4h7V7z"/></svg>Rasputin</b><span>Project board</span><small id="live">Connecting…</small><button id="pause">Pause updates</button></header>
 <main>
+<nav aria-label="Work sessions">
+<h2>Work sessions</h2>
+<button id="newPass" aria-label="New session">New session</button>
+<div id="passes"></div>
+</nav>
+<div class="workspace">
 <div class="landscape">
 <canvas id="ridge" width="420" height="92" aria-hidden="true"></canvas>
-<div class="intro"><h1 aria-label="Review desk"><canvas id="title" width="63" height="8" aria-hidden="true">Review desk</canvas></h1>
-<p id="target"></p>
-<div class="switch"><select id="passes" aria-label="Project pass"></select><button id="newPass">New pass</button></div></div>
+<div class="intro"><h1 id="sessionTitle">Start a work session</h1>
+<button id="about" popovertarget="brief" hidden>Session details</button></div>
 </div>
-<details id="quests" hidden><summary><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10"/></svg>Pass milestones <span id="meter" aria-hidden="true"></span><span id="earned"></span></summary><ul id="goals"></ul></details>
+<div id="tools">
+<button id="quests" popovertarget="progress" hidden>Milestones <span id="meter" aria-hidden="true"></span><span id="earned"></span></button>
+<button id="logs" popovertarget="history">Activity log</button>
+<button id="quality" popovertarget="comparison">Compare apps</button>
+</div>
 <p role="alert" id="error"></p>
+<div class="columns">
 <aside>
 <div class="row"><h2>Agent stations</h2><small id="roster"></small></div>
 <div id="agents"></div>
-<details id="history"><summary>Activity history</summary><div id="events"></div></details>
 </aside>
 <section>
 <div class="row"><h2>Ideas &amp; changes</h2><button class="primary" id="add" aria-label="New idea">New idea</button></div>
-<label>Preview screen <select id="screen"><option value="chat">Chat</option><option value="models">Models</option><option value="settings/general">General settings</option></select></label>
-<p>Codex works in a separate workspace. Review the results before applying changes to your preview.</p>
+<fieldset id="screen"><legend>Preview</legend><label><input type="radio" name="screen" value="chat" checked>Chat</label><label><input type="radio" name="screen" value="models">Models</label><label><input type="radio" name="screen" value="settings/general">Settings</label></fieldset>
 <div id="ideas"></div>
 </section>
-<details><summary id="quality">Comparative QA</summary>
+</div></div>
+</main>
+<div id="brief" popover><button popovertarget="brief">Close</button><h2>Session details</h2><p id="target"></p></div>
+<div id="progress" popover><button popovertarget="progress">Close</button><h2>Milestones</h2><ul id="goals"></ul></div>
+<div id="history" popover><button popovertarget="history">Close</button><h2>Activity log</h2><div id="events"></div></div>
+<div id="comparison" popover><button popovertarget="comparison">Close</button><h2>Compare apps</h2>
 <p>2 smooth · 1 friction · 0 failed · — untested. Select a result to read its evidence.</p>
 <table><thead><tr><th>Workflow</th><th>Rasputin</th><th>LM Studio</th><th>Unsloth</th></tr></thead><tbody id="scores"></tbody></table>
-<p id="evidence"></p></details>
-</main>
+<p id="evidence"></p></div>
 <dialog id="entry"><form><h2 id="heading"></h2><div id="fields"></div>
 <div class="row"><button type="button" class="close">Cancel</button><button class="primary">Save</button></div></form></dialog>
 <dialog id="review"><h2 id="change"></h2><p id="revision"></p><div id="pair"></div><pre tabindex="0" id="diff"></pre>

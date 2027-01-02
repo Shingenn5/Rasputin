@@ -7,11 +7,9 @@ header b{font-size:18px}
 header span{border-left:1px solid #46525d;padding-left:14px;color:var(--muted)}
 header small,.row>:first-child{margin-right:auto}
 header small{margin-left:auto;margin-right:0;color:var(--mint)}
-main{width:min(1150px,92%);margin:36px auto;overflow-wrap:anywhere}
 h1{font-size:clamp(27px,4vw,38px);letter-spacing:-1.3px}
 h2{font-size:20px;letter-spacing:-.45px}h3{font-size:17px}
 p,small,time{color:var(--muted)}p{margin:6px 0 16px;white-space:pre-line}
-.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:4%;margin:34px 0}
 section,aside{min-width:0}
 button,input,textarea,select{font:inherit;background:#202a33;border:1px solid #414e59;color:inherit;border-radius:8px;padding:8px 13px;max-width:100%}
 button,summary,select{cursor:pointer}button{font-weight:600;font-size:14px}
@@ -19,7 +17,6 @@ button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.5;cu
 .primary{background:var(--mint);color:#102822;border-color:transparent}
 :focus-visible{outline:3px solid #ffcc72;outline-offset:3px}
 article,.empty,dialog{background:#191f26;border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:12px}
-.empty{text-align:center;padding:40px 20px;border-style:dashed}
 article .row{gap:8px}article .row+small{display:block;margin-top:9px}
 em{font-size:12px;font-weight:600;color:#aed3ff;background:#243549;padding:3px 9px;border-radius:6px;font-style:normal}
 .done,.applied,.plus{color:var(--mint)}.done,.applied{background:#19382f}
@@ -51,22 +48,6 @@ button,select,input{min-height:44px}
 button.primary:hover{background:#adefd6;color:#102822}
 header button,#newPass{background:transparent}
 #newPass:hover,header button:hover{background:#253748}
-main{width:min(1180px,92%);margin:22px auto 60px}
-h2{font-size:23px}h3{font-size:18px}
-.landscape{position:relative;isolation:isolate;background:#111d2b;overflow:hidden;border-radius:13px 13px 0 0}
-canvas{display:block;image-rendering:pixelated}
-#ridge{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.intro{padding:clamp(24px,3vw,38px);width:52%}
-#title{width:min(100%,378px);height:auto}
-#target{color:#c6d8e6;margin:12px 0 20px;max-width:49ch}
-.switch{flex-wrap:wrap}
-#passes{max-width:65%;background:#101418}
-#newPass,#add{display:inline-flex;gap:10px;align-items:center}
-#newPass:before,#add:before{content:"";background:currentColor;display:block;width:14px;height:14px;clip-path:polygon(42% 0,58% 0,58% 42%,100% 42%,100% 58%,58% 58%,58% 100%,42% 100%,42% 58%,0 58%,0 42%,42% 42%)}
-#quests{background:#192630;border:0;border-radius:0 0 13px 13px}
-#quests summary{padding:15px 3%;list-style:none;font-size:15px}
-#quests summary:after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 2px 4px 10px}
-#quests[open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
 #meter{gap:4px;width:min(26%,255px);margin-left:auto}
 #meter i{background:#426477;height:10px;flex:1;transform:skew(-15deg)}
 #meter i.lit{background:var(--mint)}
@@ -95,42 +76,100 @@ aside,section{margin:26px 0}
 .report p{font-size:15px;color:#d0dce5;margin:6px 0}
 .report em{text-transform:capitalize;font-size:13px}
 .report .blocked,.report .stale{background:#382c24}
-#history{border-top:0}
-#history summary{color:#aed3ff;padding:4px 0 14px;min-height:44px;overflow-wrap:anywhere}
-section{border-top:1px solid var(--line);padding-top:22px;margin-top:0}
-section>label{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
-section>p{font-size:14px}
-#screen{color:#eff3f5}
-#ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(470px,100%),1fr));gap:14px}
-.empty{padding:18px 26px;display:grid;grid-template-columns:auto 1fr auto;text-align:left;column-gap:24px;align-items:center}
-.chest{width:72px;grid-row:1/3}
-.empty p{margin:0}
-.empty button{grid-column:3;grid-row:1/3}
-@media(max-width:900px){
- .intro{width:58%}
- #ridge{width:106%;left:-6%}
- #agents{grid-template-columns:1fr}
- .empty{grid-template-columns:auto 1fr}
- .empty button{grid-column:2;grid-row:3;justify-self:start;margin-top:12px}
+[hidden]{display:none!important}
+header{padding:8px 2.5%}
+main{display:grid;grid-template-columns:clamp(214px,18vw,290px) 1fr;max-width:1800px;margin:auto;overflow-wrap:anywhere}
+nav,.workspace,.columns,aside,section{min-width:0;min-height:0}
+nav{padding:22px 14px;background:#141c23;border-right:1px solid var(--line)}
+nav h2{margin:0 10px 16px}
+#newPass{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;color:var(--mint)}
+#add,#newPass{white-space:nowrap}
+#add:before,#newPass:before{content:"+";font-size:18px;margin-right:5px}
+#passes{display:grid;gap:4px}
+#passes button{text-align:left;background:transparent;border-color:transparent;color:#c3d1dd;line-height:1.2;overflow-wrap:anywhere}
+#passes button:hover{background:#202e37}
+#passes button[aria-current]{background:#19382f;color:var(--mint);border-color:#367765}
+.workspace{padding:clamp(14px,2vw,34px);display:flex;flex-direction:column}
+.landscape{position:relative;isolation:isolate;background:#111d2b;overflow:hidden;border-radius:13px;flex:none}
+canvas{display:block;image-rendering:pixelated}
+#ridge{position:absolute;right:0;top:0;height:100%;width:auto;z-index:-1}
+.intro{padding:20px 3%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;height:clamp(110px,18vh,190px);width:56%}
+h1{font-size:clamp(24px,2.4vw,40px);letter-spacing:-.035em;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#about{background:transparent;color:var(--mint);border:none;padding:0;text-decoration:underline;text-underline-offset:4px}
+#tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
+#tools button{background:#191f26}
+#quests{display:flex;align-items:center;gap:12px;margin-right:auto}
+#meter{width:clamp(65px,8vw,140px)}
+#goals{display:grid;grid-template-columns:1fr;gap:18px;padding:0}
+#goals li{display:flex;justify-content:space-between;gap:12px}
+[popover]{width:min(620px,94%);max-height:85dvh;overflow:auto;border:1px solid #426477;background:#191f26;color:inherit;border-radius:13px;padding:24px;overflow-wrap:anywhere}
+[popover]::backdrop{background:#05080b99}
+[popover]>button{float:right}
+[popover] h2{min-height:50px;margin-bottom:12px}
+#target{color:#d0dce5;margin:0}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2vw,32px);flex:1}
+section,aside{margin:0;display:flex;flex-direction:column}
+.columns>*>.row{min-height:44px;margin-bottom:10px}
+#agents,#ideas{display:grid;gap:12px;grid-template-columns:1fr;margin:0;align-content:start;overflow:auto;scrollbar-gutter:stable}
+#agents article,#ideas article,.empty{margin:0;padding:clamp(12px,1.1vw,20px)}
+#agents article{gap:12px}
+.station{width:min(29%,134px)}
+#screen{display:flex;flex-wrap:wrap;align-items:center;border:0;margin:0 0 12px;padding:0;gap:4px;font-size:14px;min-width:0}
+#screen legend{float:left;line-height:44px;color:var(--muted);margin-right:6px}
+#screen label{cursor:pointer;margin:0;padding:10px 12px;border-radius:8px;border:1px solid transparent;position:relative}
+#screen input{position:absolute;opacity:0;inset:0;margin:0;width:100%;cursor:pointer}
+#screen label:has(:checked){background:#243549;color:#aed3ff;border-color:#426477}
+#screen label:hover{border-color:#aed3ff}
+#screen label:has(:focus-visible){outline:3px solid #ffcc72}
+.empty{text-align:center;border-style:dashed}
+.empty p{margin:6px auto 12px;max-width:36ch;font-size:15px}
+.chest{width:68px;margin:0 auto 12px}
+.pager{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px}
+.pager button{padding:6px 9px}
+#error:not(:empty){max-height:15vh;overflow:auto}
+#error:empty{display:none}
+@media(min-width:960px){
+ body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+ main{margin:0 auto;width:100%;min-height:0}
+ nav{overflow:auto}
+ .columns{grid-template-rows:minmax(0,1fr)}
 }
-@media(max-width:640px){
- header{gap:8px}
+@media(min-width:960px) and (max-height:790px){
+ .workspace{padding:12px 20px}
+ .intro{height:108px;padding:10px 22px}
+ #tools{margin:8px 0 12px}
+ #agents article{padding:10px}
+ .station{width:min(26%,108px)}
+ .report p{font-size:14px}
+ nav{padding-top:14px}
+}
+@media(max-width:959px){
+ main{display:block}
+ nav{padding:12px 4%;border-bottom:1px solid var(--line)}
+ nav h2{display:inline-block;margin:8px 0 16px}
+ #newPass{float:right;width:auto;margin-bottom:4px}
+ #passes{grid-template-columns:1fr 1fr;clear:both}
+ #ridge{width:100%;height:100%}
+ .columns{grid-template-columns:1fr}
+ .intro{height:130px}
+ #tools button{flex:auto}
+ .pager{margin:6px auto}
+}
+@media(max-width:600px){
  header span{display:none}
- header small{font-size:12px}
- header button{padding:6px 8px;font-size:13px}
- .intro{width:100%;padding:22px 18px 128px}
- #ridge{inset:auto 0 0 auto;height:128px;width:584px;mask-image:linear-gradient(transparent,#101418 24%)}
- #title{width:252px;max-width:100%}
- #target{font-size:14px;margin:6px 0 12px}
- #quests summary{gap:7px;font-size:14px}
- #meter{width:20%}
- #agents article{gap:10px;padding:14px;align-items:flex-start}
- .station{width:86px}
- .report .row{gap:4px}
+ header small{order:3;width:100%}
+ header button{margin-left:auto}
+ .intro{padding:14px 16px 88px;width:100%;height:190px}
+ #ridge{top:auto;bottom:0;height:100px;width:456px;mask-image:linear-gradient(transparent,#101418 30%)}
+ #tools{gap:6px}
+ #tools button{font-size:13px;padding:8px}
+ #quests{justify-content:space-between;width:100%}
+ #meter{width:35%}
+ #screen label{padding:10px 6px}
+ #agents article{align-items:flex-start}
+ .station{width:82px}
+ .report p{font-size:14px}
  #roster{font-size:12px}
- h2{font-size:20px}
- section>label{margin-top:12px}
- .empty{padding:18px;column-gap:14px}
- .chest{width:48px}
+ h2{font-size:18px}
+ [popover]{padding:14px}
 }
-@media(max-width:420px){header small{order:3;width:100%}header button{margin-left:auto}#agents article{display:block}.station{float:right;margin-left:10px}.report .row{justify-content:flex-start}.report p{clear:both;padding-top:4px}}
